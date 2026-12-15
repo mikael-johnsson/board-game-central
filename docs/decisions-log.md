@@ -40,3 +40,10 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
 - **2026-12-15** — `createEmbedder` passes `apiKey` to `createOpenAI({ apiKey })` instead of
   using the module-level provider, which only reads `OPENAI_API_KEY` (not `AI_API_KEY`).
   Eval expectations are English, matching the ingested rulebook editions.
+- **2026-12-15** — Rule chat streams from `+server.ts` as SSE (`thread`/`delta`/`done`/
+  `error` frames); thread + both messages persist with structured citations. No-source
+  questions skip the model and return the fixed honest sentence.
+- **2026-12-15** — Chat retrieval defaults to `minSimilarity` 0.15 (was 0.2): a legitimate
+  Fia question scored 0.191 against the real embeddings and would have been refused.
+- **2026-12-15** — Citation excerpts cap at ~220 characters on a word boundary; full
+  rulebook text stays in the prompt and the private documents, never in chat UI payloads.

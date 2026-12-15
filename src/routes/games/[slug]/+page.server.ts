@@ -7,6 +7,7 @@ import { extractPdfText } from '#lib/ingest/pdf';
 import { ingestRulebook } from '#lib/ingest/ingest';
 import { getDb } from '#lib/server/db';
 import { games, houseRules, rulebookDocuments, ruleChunks } from '#lib/server/db/schema';
+import { findLatestThread, listThreadMessages } from '#lib/server/chat';
 import { getAdminSupabase } from '#lib/supabase/admin';
 import { AI_API_KEY, AI_EMBEDDING_MODEL, AI_PROVIDER } from '$app/env/private';
 import { PUBLIC_SUPABASE_URL } from '$app/env/public';
@@ -51,6 +52,21 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		chunkCount: number;
 	}> = [];
 
+	let chat: {
+		threadId: string | null;
+		messages: Awaited<ReturnType<typeof listThreadMessages>>;
+	} = { threadId: null, messages: [] };
+
+	if (locals.user) {
+		const thread = await findLatestThread(db, locals.user.id, game.id);
+		if (thread) {
+			chat = {
+				threadId: thread.id,
+				messages: await listThreadMessages(db, locals.user.id, thread.id)
+			};
+		}
+	}
+
 	if (locals.user) {
 		documents = await db
 			.select({
@@ -67,7 +83,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			.orderBy(asc(rulebookDocuments.createdAt));
 	}
 
-	return { game, houseRules: rules, documents, embedder: getEmbedder().name };
+	return {
+		game,
+		houseRules: rules,
+		documents,
+		embedder: getEmbedder().name,
+		chat
+	};
 };
 
 async function ensureBucket() {

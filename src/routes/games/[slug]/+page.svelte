@@ -3,9 +3,107 @@
 	import { Button } from '#lib/components/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card';
 	import { Input } from '#lib/components/ui/input';
+	import { RuleCitation } from '#lib/components/rule-citation';
+	import type { Citation } from '#lib/ai/prompts/rules';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	type UiMessage = {
+		id: string;
+		role: 'user' | 'assistant';
+		content: string;
+		citations: Citation[];
+	};
+
+	let messages = $state<UiMessage[]>([]);
+	let threadId = $state<string | null>(null);
+	let question = $state('');
+	let asking = $state(false);
+	let chatError = $state<string | null>(null);
+	let messagesSyncedFor = $state<string | null>(null);
+
+	// Hydrate from the server on first render and whenever the game changes.
+	$effect.pre(() => {
+		if (messagesSyncedFor === data.game.id) return;
+		messagesSyncedFor = data.game.id;
+		threadId = data.chat.threadId;
+		messages = data.chat.messages.map((m) => ({
+			id: m.id,
+			role: m.role,
+			content: m.content,
+			citations: m.citations
+		}));
+	});
+
+	async function ask(event: SubmitEvent) {
+		event.preventDefault();
+		const text = question.trim();
+		if (!text || asking) return;
+		chatError = null;
+		asking = true;
+		question = '';
+		const pending: UiMessage = { id: `pending-${Date.now()}`, role: 'assistant', content: '', citations: [] };
+		messages = [
+			...messages,
+			{ id: `user-${Date.now()}`, role: 'user', content: text, citations: [] },
+			pending
+		];
+		const pendingId = pending.id;
+
+		const updatePending = (patch: Partial<UiMessage>) => {
+			messages = messages.map((m) => (m.id === pendingId ? { ...m, ...patch } : m));
+		};
+
+		try {
+			const response = await fetch(`/games/${data.game.slug}/chat`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ question: text, threadId: threadId ?? undefined })
+			});
+
+			if (!response.ok || !response.body) {
+				const body = await response.json().catch(() => ({ error: 'The rule chat is unavailable.' }));
+				throw new Error(body.error ?? 'The rule chat is unavailable.');
+			}
+
+			const reader = response.body.getReader();
+			const decoder = new TextDecoder();
+			let buffer = '';
+			let answer = '';
+
+			while (true) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				buffer += decoder.decode(value, { stream: true });
+				const frames = buffer.split('\n\n');
+				buffer = frames.pop() ?? '';
+				for (const frame of frames) {
+					const line = frame.trim();
+					if (!line.startsWith('data: ')) continue;
+					const payload = JSON.parse(line.slice(6)) as {
+						type: string;
+						threadId?: string;
+						text?: string;
+						citations?: Citation[];
+						message?: string;
+					};
+					if (payload.type === 'thread' && payload.threadId) threadId = payload.threadId;
+					if (payload.type === 'delta' && payload.text) {
+						answer += payload.text;
+						updatePending({ content: answer });
+					}
+					if (payload.type === 'done') updatePending({ citations: payload.citations ?? [] });
+					if (payload.type === 'error') throw new Error(payload.message ?? 'The rule chat failed.');
+				}
+			}
+		} catch (err) {
+			chatError = (err as Error).message;
+			updatePending({ content: 'That question did not get an answer. Try again.' });
+		} finally {
+			asking = false;
+		}
+	}
 
 	const meta = $derived(
 		[
@@ -39,17 +137,75 @@
 		{/if}
 	</header>
 
-	<section class="mt-10">
+	<section class="mt-10" id="chat">
 		<h2 class="text-2xl">Ask the rulebook</h2>
 		<p class="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-			Chat that answers from your own rulebook and quotes the section it used. House rules show up
-			separately, clearly labelled.
+			Answers come only from your own rulebook and quote the section they used. House rules show
+			up separately, clearly labelled.
 		</p>
-		<div class="mt-4">
-			<Button size="sm" disabled title="Rule chat lands in the next build step">
-				Start a rule conversation
-			</Button>
-		</div>
+
+		{#if !data.user}
+			<p class="mt-4 rounded-md border border-border/80 bg-card/60 px-4 py-3 text-sm text-muted-foreground">
+				<a href={`/login?next=${encodeURIComponent(`/games/${data.game.slug}`)}`} class="underline decoration-accent decoration-2 underline-offset-4">Sign in</a>
+				to ask the rulebook. Your questions and rulebooks stay private to you.
+			</p>
+		{:else}
+			<div class="mt-6 space-y-5">
+				{#if messages.length === 0}
+					<p class="rounded-lg border border-dashed border-border bg-card/50 px-6 py-8 text-center text-sm text-muted-foreground">
+						No questions yet. Ask something like "What happens when I pass?"
+					</p>
+				{/if}
+
+				{#each messages as message (message.id)}
+					{#if message.role === 'user'}
+						<p class="ml-auto w-fit max-w-[85%] rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
+							{message.content}
+						</p>
+					{:else}
+						<div class="max-w-[90%] space-y-3">
+							<p class="whitespace-pre-wrap text-sm leading-relaxed">
+								{message.content || '…'}
+							</p>
+							{#if message.citations.length > 0}
+								<div class="space-y-3">
+									{#each message.citations as citation, index (citation.documentId + index)}
+										<RuleCitation {citation} gameName={data.game.name} {index} />
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
+				{/each}
+
+				{#if chatError}
+					<p class="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+						{chatError}
+					</p>
+				{/if}
+
+				<form onsubmit={ask} class="flex items-end gap-2 border-t border-border/80 pt-4">
+					<label class="sr-only" for="rule-question">Ask a rule question</label>
+					<textarea
+						id="rule-question"
+						bind:value={question}
+						rows="2"
+						maxlength="500"
+						placeholder="Ask a rule question…"
+						class="min-h-16 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
+						onkeydown={(event) => {
+							if (event.key === 'Enter' && !event.shiftKey) {
+								event.preventDefault();
+								event.currentTarget.form?.requestSubmit();
+							}
+						}}
+					></textarea>
+					<Button type="submit" size="sm" disabled={asking || question.trim().length < 3}>
+						{asking ? 'Asking…' : 'Ask'}
+					</Button>
+				</form>
+			</div>
+		{/if}
 	</section>
 
 	<section class="mt-12">
