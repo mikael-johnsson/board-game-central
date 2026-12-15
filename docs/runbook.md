@@ -6,7 +6,7 @@
 2. `cp .env.example .env`
 3. Supabase → project settings → API: copy URL + anon key into `.env`.
 4. Supabase → Connect → **Session pooler** string → `DATABASE_URL`.
-5. `npm run db:push` (needs a working database connection).
+5. `npm run db:extensions` then `npm run db:push` then `npm run db:policies` then `npm run db:seed`.
 6. Supabase → Authentication → URL configuration: add
    `http://localhost:5173/auth/confirm` and `https://<prod-domain>/auth/confirm`.
 7. `npm run dev`

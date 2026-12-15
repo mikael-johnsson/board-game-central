@@ -21,8 +21,9 @@ Board Game Central — SvelteKit 3 + Svelte 5, Supabase, Drizzle. Read `PRODUCT.
   components or client code.
 - **Mutations:** form actions with `fail(...)`; progressive enhancement first.
 - **Streaming/AJAX endpoints:** `+server.ts`.
-- **DB:** all access through `src/lib/server/db`. Every new table ships with RLS
-  policies in the same change.
+- **DB:** all access through `src/lib/server/db` (the direct connection bypasses RLS,
+  so scope every query by the authenticated user in code). Every new table ships with
+  RLS policies in `scripts/db/policies.sql` in the same change.
 - **UI:** compose shadcn-svelte primitives from `#lib/components/ui`; add new ones with
   `npx shadcn-svelte@latest add <name>`. Do not hand-roll variants.
 - **AI:** prompts live in `src/lib/ai/prompts/`, never inline strings. Provider access

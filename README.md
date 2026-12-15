@@ -45,6 +45,12 @@ Without `DATABASE_URL` the database layer is inert.
 | `npm run db:generate` | Generate SQL from the Drizzle schema |
 | `npm run db:push` | Push schema to the database |
 | `npm run db:studio` | Drizzle Studio |
+| `npm run db:extensions` | Enable pgvector (run once, before `db:push`) |
+| `npm run db:policies` | Apply RLS policies (idempotent) |
+| `npm run db:seed` | Upsert the three demo games |
+| `npm test` | Vitest unit tests (chunker etc.) |
+| `npm run eval` | Retrieval eval over `evals/rules.jsonl` |
+| `npm run eval:pipeline` | Ingest→retrieve smoke test with synthetic text |
 
 ## Environment
 

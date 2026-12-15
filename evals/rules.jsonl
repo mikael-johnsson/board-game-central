@@ -1,0 +1,22 @@
+{"id": "tfm-01", "game": "terraforming-mars", "question": "What happens on my turn during the action phase?", "expect": {"keywords": ["action", "pass"]}}
+{"id": "tfm-02", "game": "terraforming-mars", "question": "When does a generation end?", "expect": {"keywords": ["generation", "pass"]}}
+{"id": "tfm-03", "game": "terraforming-mars", "question": "How do I place an ocean tile?", "expect": {"keywords": ["ocean"]}}
+{"id": "tfm-04", "game": "terraforming-mars", "question": "How do I claim a milestone?", "expect": {"keywords": ["milestone"]}}
+{"id": "tfm-05", "game": "terraforming-mars", "question": "How are awards funded and scored?", "expect": {"keywords": ["award"]}}
+{"id": "tfm-06", "game": "terraforming-mars", "question": "Can I use a standard project?", "expect": {"keywords": ["standard project"]}}
+{"id": "tfm-07", "game": "terraforming-mars", "question": "How does temperature increase work?", "expect": {"keywords": ["temperature"]}}
+{"id": "tfm-08", "game": "terraforming-mars", "question": "What do plants do and when can I convert them?", "expect": {"keywords": ["plant"]}}
+{"id": "tfm-09", "game": "terraforming-mars", "question": "How do card requirements work?", "expect": {"keywords": ["requirement"]}}
+{"id": "tfm-10", "game": "terraforming-mars", "question": "What does production mean on a card?", "expect": {"keywords": ["production"]}}
+{"id": "mon-01", "game": "monopol", "question": "What happens when I land on my own property?", "expect": {"keywords": ["tomt"]}}
+{"id": "mon-02", "game": "monopol", "question": "When do I go to jail and how do I get out?", "expect": {"keywords": ["fängelse"]}}
+{"id": "mon-03", "game": "monopol", "question": "Can I build a house on my property?", "expect": {"keywords": ["hus"]}}
+{"id": "mon-04", "game": "monopol", "question": "When can I build a hotel?", "expect": {"keywords": ["hotell"]}}
+{"id": "mon-05", "game": "monopol", "question": "What does it mean to mortgage a property?", "expect": {"keywords": ["pant"]}}
+{"id": "mon-06", "game": "monopol", "question": "What happens when I pass Go?", "expect": {"keywords": ["start", "gång"]}}
+{"id": "mon-07", "game": "monopol", "question": "What do Chance cards do?", "expect": {"keywords": ["chans"]}}
+{"id": "mon-08", "game": "monopol", "question": "How is rent calculated with a color set?", "expect": {"keywords": ["hyra"]}}
+{"id": "fia-01", "game": "fia-med-knuff", "question": "How do I knock out an opponent's piece?", "expect": {"keywords": ["knuffa"]}}
+{"id": "fia-02", "game": "fia-med-knuff", "question": "How do I move my pieces to the goal?", "expect": {"keywords": ["mål"]}}
+{"id": "fia-03", "game": "fia-med-knuff", "question": "When may I leave the start area?", "expect": {"keywords": ["start"]}}
+{"id": "fia-04", "game": "fia-med-knuff", "question": "What does rolling a six do?", "expect": {"keywords": ["sex"]}}
