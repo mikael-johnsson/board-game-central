@@ -27,3 +27,10 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
   read, nobody writes). User-created games would need an `owner_id` and are deferred.
 - **2026-12-16** — `db:push -- --force` is the MVP flow; migrations via `drizzle-kit
   generate` return when the schema stabilises after day 4.
+- **2026-12-16** — Ingest and retrieval take an injected `db`/`Embedder` instead of
+  importing `$app/env`, so the same code runs in SvelteKit routes and in `tsx` scripts.
+- **2026-12-16** — Private rulebooks are uploaded to Storage with the service role
+  client after an explicit `locals.user` check; storage failure does not block ingest
+  (the extracted text is what matters for retrieval).
+- **2026-12-16** — No OCR: image-only PDFs fail loudly rather than silently indexing
+  nothing.

@@ -37,3 +37,26 @@ Five minutes at the end of each session. Only three questions.
 
 **Scope**
 - Resisted adding a "create game" flow; games stay read-only seed data for the MVP.
+
+## Day 3 — 2026-12-16
+
+**Repeated instructions**
+- "How do I run a script against the DB without SvelteKit?" → solved structurally by
+  splitting `createDb(url)` (pure) from `getDb()` (`$app/env`). Keep scripts on the pure
+  factory; never import `$app/*` outside `src/routes`/`src/lib` server modules.
+
+**Time sinks**
+- Chunker test failed because test paragraphs were ~105 tokens at a 100-token budget,
+  which routed every piece through the oversized-paragraph branch. Lesson: fixtures must
+  match realistic sizes, or the test exercises the wrong path.
+- `db.execute({ text, values })` is not drizzle's API (it wants a `SQL` object); the
+  query builder is simpler for eval too.
+
+**Known limitations**
+- Scanned PDFs (images) produce no text → ingest fails with a clear message. OCR is out
+  of scope for the MVP.
+- Mock embeddings are lexical, so chat answers will look weak until `AI_PROVIDER` +
+  key are set. Eval hit-rate is only meaningful with the real provider.
+
+**Scope**
+- Nothing added. No chat work leaked into day 3.
