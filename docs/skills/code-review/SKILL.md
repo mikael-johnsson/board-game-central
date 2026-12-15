@@ -24,7 +24,7 @@ message or task description — verify by reading the changed code.
 
 ## Checklist
 
-### Blockers — must be fixed before push
+### Findings that are usually high severity
 
 1. **Secrets and env.** Real keys, tokens, passwords, connection strings with
    credentials, project refs with secrets, or generated session material in tracked
@@ -46,7 +46,7 @@ message or task description — verify by reading the changed code.
    `kind: 'official' | 'house'`, house rules never presented as official text,
    `visibility` defaulting to private, standings derived rather than stored.
 
-### Warnings — fix, or justify in the commit/docs
+### Findings that are usually medium or low severity
 
 5. **Dead code.** Unused imports, exports, CSS, components, files; leftover
    `console.log`/debug code; commented-out code.
@@ -79,12 +79,37 @@ message or task description — verify by reading the changed code.
 
 ## Output
 
-- One summary line: what was reviewed (base…HEAD, file count) and the verdict.
-- Findings as a list, most severe first:
-  `[blocker|warning] file:line — issue — why it matters — suggested fix`
-- Close with: commands run and their result, plus anything you did **not** verify
-  (e.g. runtime behaviour, external services).
-- No praise padding. If the diff is clean, say so in one line.
+Grade every finding on two axes:
+
+- **Severity** — the damage *if* it happens: data leak, security hole, lost user data or
+  wrong standings are high; degraded behaviour, maintainability and design drift are
+  medium; cosmetics are low.
+- **Likelihood** — how likely it is to actually occur in this codebase as it is used:
+  code paths that run on every request are high; edge cases behind rare states are low.
+
+Sort findings by severity, most severe first; break ties by likelihood, most likely
+first. Never bury a high-severity finding under low-severity noise.
+
+Each finding is one line:
+
+```
+[severity high|medium|low · likelihood high|medium|low] file:line — issue — impact if it happens — suggested fix
+```
+
+Example:
+
+```
+[high · high] src/routes/groups/+page.server.ts:12 — plays query missing userId filter — any signed-in user sees another group's plays — add eq(plays.loggedBy, user.id) or membership check
+[medium · low] src/lib/ingest/chunk.ts:88 — section carried across pages resets per document — rare PDFs with per-page headings get wrong citations — carry section across pages
+```
+
+Close with:
+
+- Commands run and their results.
+- Anything you did **not** verify (runtime behaviour, external services, email delivery).
+- A one-line verdict: push / fix first (naming the blocking findings).
+
+No praise padding. If the diff is clean, say so in one line.
 
 ## Rules of engagement
 
