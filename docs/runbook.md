@@ -28,6 +28,8 @@
 | Everything 500s after a Supabase outage | stale session check | hooks already tolerate this; restart the dev server |
 | `module_removed_lib` at build | `$lib` import slipped in | use `#lib/...` |
 | `$app/env/*` has no exported member | var not declared | add it to `src/env.ts` |
+| `Invalid path specified in request URL` (PGRST125) on sign-in | `PUBLIC_SUPABASE_URL` includes `/rest/v1/` | use the project root URL only |
+| Env var changed in Vercel but prod still behaves old | `vercel env add` does not overwrite an existing key silently | `vercel env rm <NAME> production --confirm-name <NAME>`, re-add, then redeploy; verify with `vercel env pull` |
 
 ## Migrations
 
