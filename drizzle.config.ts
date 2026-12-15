@@ -1,4 +1,8 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+
+// Local env may live in .env.local (Vercel-style) or .env — load both.
+dotenv.config({ path: '.env.local' });
+dotenv.config({ path: '.env' });
 import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
