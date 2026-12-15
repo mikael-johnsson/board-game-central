@@ -87,4 +87,5 @@ src/
 - [`docs/adr/`](docs/adr) — decisions that are expensive to reverse
 - [`docs/decisions-log.md`](docs/decisions-log.md) — small decisions, one line each
 - [`docs/skills/scaffold/SKILL.md`](docs/skills/scaffold/SKILL.md) — repo conventions for agents
-  (copy to `.codex/skills/` if your agent loads skills from there)
+- [`docs/skills/code-review/SKILL.md`](docs/skills/code-review/SKILL.md) — pre-push review checklist
+  (copy `docs/skills/*` to `.codex/skills/` if your agent loads skills from there)

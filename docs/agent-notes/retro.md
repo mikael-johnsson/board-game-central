@@ -60,3 +60,9 @@ Five minutes at the end of each session. Only three questions.
 
 **Scope**
 - Nothing added. No chat work leaked into day 3.
+
+## Day 3 (cont.) — code-review skill
+
+**Repeated instructions**
+- Review requests kept circling the same ground (secrets, RLS scoping, dead code) →
+  promoted to `docs/skills/code-review/SKILL.md` and referenced from `AGENTS.md`.

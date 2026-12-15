@@ -30,6 +30,12 @@ Board Game Central — SvelteKit 3 + Svelte 5, Supabase, Drizzle. Read `PRODUCT.
   goes through one module so mock and real providers are interchangeable.
 - **Types:** no `any`; validate external input at the boundary.
 
+## Review before push
+
+Run the review pass described in `docs/skills/code-review/SKILL.md` on the diff before
+anything is pushed to GitHub — bugs, leaked secrets, auth/data scoping, dead code,
+memory leaks, design-doc violations. Findings, not fixes, unless a fix was requested.
+
 ## Guardrails
 
 - Never commit secrets. `.env.example` is the contract.
