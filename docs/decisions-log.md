@@ -54,3 +54,9 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
 - **2026-12-15** — House rules are public by default (schema default) and attributed;
   citations for house rules have `documentId: null`, `page: null`, and the rule title as
   `section`.
+- **2026-12-15** — Day 6 is split into three tickets: 6a groups (create/list/invite
+  codes), 6b invites-by-email + joining + member management, 6c plays with placements +
+  derived standings. Longer tickets deliberately deferred until 6a is green.
+- **2026-12-15** — Invite codes are 8 characters from an unambiguous alphabet (no
+  I/L/O/0/1) so they can be read aloud at a table; creation retries on collision.
+  Group creation inserts the group and the owner membership in one transaction.

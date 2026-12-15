@@ -1,5 +1,11 @@
 <script lang="ts">
+	import { Badge } from '#lib/components/ui/badge';
 	import { Button } from '#lib/components/ui/button';
+	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card';
+	import { Input } from '#lib/components/ui/input';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
 </script>
 
 <svelte:head><title>Groups · Board Game Central</title></svelte:head>
@@ -13,16 +19,65 @@
 				standings that follow.
 			</p>
 		</div>
-		<Button size="sm" disabled title="Groups arrive once the domain schema is in place"
-			>Create a group</Button
-		>
 	</header>
 
-	<div class="mt-10 rounded-lg border border-dashed border-border bg-card/50 px-8 py-14 text-center">
-		<p class="font-display text-xl">No tables yet</p>
-		<p class="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-			When you create a group you can invite the rest of the table by email and start logging plays
-			the same evening.
+	{#if form?.created}
+		<div class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+			<p>
+				Created <span class="font-medium">{form.created}</span>. Share the invite code
+				<span class="font-mono tracking-wider">{form.inviteCode}</span> with your table.
+			</p>
+		</div>
+	{:else if form?.error}
+		<p class="mt-6 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+			{form.error}
 		</p>
-	</div>
+	{/if}
+
+	{#if data.groups.length === 0}
+		<div class="mt-10 rounded-lg border border-dashed border-border bg-card/50 px-8 py-14 text-center">
+			<p class="font-display text-xl">No tables yet</p>
+			<p class="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+				When you create a group you can invite the rest of the table by email and start logging plays
+				the same evening.
+			</p>
+		</div>
+	{:else}
+		<ul class="mt-8 grid gap-4 sm:grid-cols-2">
+			{#each data.groups as group (group.id)}
+				<Card>
+					<CardHeader class="flex flex-row items-baseline justify-between gap-4">
+						<CardTitle class="text-lg">{group.name}</CardTitle>
+						<Badge variant="secondary" class={group.role === 'owner' ? 'bg-accent/15 text-accent' : ''}>
+							{group.role === 'owner' ? 'Owner' : 'Member'}
+						</Badge>
+					</CardHeader>
+					<CardContent class="space-y-1 text-sm text-muted-foreground">
+						<p>
+							{group.memberCount}
+							{group.memberCount === 1 ? 'member' : 'members'}
+						</p>
+						<p class="font-mono text-xs uppercase tracking-widest">
+							Invite code <span class="text-foreground">{group.inviteCode}</span>
+						</p>
+					</CardContent>
+				</Card>
+			{/each}
+		</ul>
+	{/if}
+
+	<Card class="mt-10">
+		<CardHeader>
+			<CardTitle class="text-lg">Create a group</CardTitle>
+		</CardHeader>
+		<CardContent>
+			<form method="POST" class="flex flex-wrap items-end gap-3">
+				<div class="min-w-56 flex-1 space-y-1.5">
+					<label class="block text-sm font-medium" for="group-name">Group name</label>
+					<Input id="group-name" name="name" placeholder="e.g. Thursday Night Crew" required maxlength={60} />
+				</div>
+				<Button type="submit" size="sm">Create group</Button>
+			</form>
+		</CardContent>
+	</Card>
 </div>
