@@ -17,7 +17,10 @@
 		"typecheck": "npm run check",
 		"db:generate": "drizzle-kit generate",
 		"db:push": "drizzle-kit push",
-		"db:studio": "drizzle-kit studio"
+		"db:studio": "drizzle-kit studio",
+		"db:extensions": "node scripts/db/apply.mjs scripts/db/extensions.sql",
+		"db:policies": "node scripts/db/apply.mjs scripts/db/policies.sql",
+		"db:seed": "node scripts/db/apply.mjs scripts/db/seed.sql"
 	},
 	"devDependencies": {
 		"@fontsource-variable/geist": "^5.3.1",
