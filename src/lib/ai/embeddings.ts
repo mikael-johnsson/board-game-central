@@ -1,5 +1,5 @@
 import { embedMany } from 'ai';
-import { openai } from '@ai-sdk/openai';
+import { createOpenAI } from '@ai-sdk/openai';
 import { embedMock } from './mock-embeddings';
 
 export type EmbedderConfig = {
@@ -29,11 +29,12 @@ export function createEmbedder(config: EmbedderConfig): Embedder {
 
 	if (provider === 'openai') {
 		const model = config.model || DEFAULT_OPENAI_MODEL;
+		const client = createOpenAI({ apiKey: config.apiKey });
 		return {
 			name: `openai:${model}`,
 			embed: async (texts) => {
 				const { embeddings } = await embedMany({
-					model: openai.embedding(model),
+					model: client.embedding(model),
 					values: texts,
 					maxRetries: 2
 				});

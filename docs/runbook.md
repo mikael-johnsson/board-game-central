@@ -8,7 +8,10 @@
 4. Supabase → Connect → **Session pooler** string → `DATABASE_URL`.
 5. `npm run db:extensions` then `npm run db:push` then `npm run db:policies` then `npm run db:seed`.
 6. Supabase → Authentication → URL configuration: add
-   `http://localhost:5173/auth/confirm` and `https://<prod-domain>/auth/confirm`.
+   `http://localhost:5173/**` and `https://<prod-domain>/**`. Use wildcards, not exact
+   `/auth/confirm` paths: the app appends query params (`?next=…`), and exact entries do
+   not match query strings — Supabase then silently falls back to the Site URL and dev
+   logins land on prod.
 7. `npm run dev`
 
 ## Deploy (Vercel)
@@ -24,7 +27,8 @@
 | --- | --- | --- |
 | Amber banner "Supabase is not configured" | env vars missing | fill `.env`, restart dev server |
 | `DATABASE_URL is not set` | env missing | add it; `db:push` cannot run without it |
-| Sign-in link lands on `/login?error=link-expired` | redirect URL not allow-listed | add `/auth/confirm` in Supabase URL config |
+| Sign-in link or Google flow lands on prod instead of dev | exact redirect entry doesn't match `?next=…` query params | add `http://localhost:5173/**` (wildcard) in Supabase URL config |
+| Sign-in link lands on `/login?error=link-expired` | redirect URL not allow-listed | add the wildcard in Supabase URL config |
 | Everything 500s after a Supabase outage | stale session check | hooks already tolerate this; restart the dev server |
 | `module_removed_lib` at build | `$lib` import slipped in | use `#lib/...` |
 | `$app/env/*` has no exported member | var not declared | add it to `src/env.ts` |

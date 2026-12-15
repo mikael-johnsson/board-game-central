@@ -38,7 +38,12 @@ function loadEnv() {
 
 async function main() {
 	const strict = process.argv.includes('--strict');
-	const topK = Number(process.argv[process.argv.indexOf('--k') + 1] ?? 5);
+	const kArg = process.argv.indexOf('--k');
+	const topK = kArg === -1 ? 5 : Number(process.argv[kArg + 1]);
+	if (!Number.isInteger(topK) || topK < 1) {
+		console.error('--k expects a positive integer, e.g. --k 5');
+		process.exit(1);
+	}
 
 	const env = loadEnv();
 	const url = process.env.DATABASE_URL ?? env.DATABASE_URL;

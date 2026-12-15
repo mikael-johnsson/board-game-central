@@ -34,3 +34,9 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
   (the extracted text is what matters for retrieval).
 - **2026-12-16** — No OCR: image-only PDFs fail loudly rather than silently indexing
   nothing.
+- **2026-12-15** — Supabase redirect URLs use wildcards (`http://localhost:5173/**`,
+  `https://<prod>/**`): exact `/auth/confirm` entries don't match the `?next=…` query
+  param, so Supabase silently redirected dev logins to the prod Site URL.
+- **2026-12-15** — `createEmbedder` passes `apiKey` to `createOpenAI({ apiKey })` instead of
+  using the module-level provider, which only reads `OPENAI_API_KEY` (not `AI_API_KEY`).
+  Eval expectations are English, matching the ingested rulebook editions.
