@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
+import { and, asc, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
 import type { RequestHandler } from './$types';
 import { createChatStreamer, type ChatMessage } from '#lib/ai/chat';
@@ -8,13 +8,14 @@ import {
 	buildQuestionPrompt,
 	buildRuleSystemPrompt,
 	citedCitations,
+	houseRuleToSource,
 	NO_SOURCE_ANSWER,
 	toCitation,
 	type Citation,
 	type PromptSource
 } from '#lib/ai/prompts/rules';
 import { getDb } from '#lib/server/db';
-import { games } from '#lib/server/db/schema';
+import { games, houseRules } from '#lib/server/db/schema';
 import { assertThread, ensureThread, listThreadMessages, saveMessage } from '#lib/server/chat';
 import { retrieveChunks } from '#lib/server/retrieval';
 import {
@@ -28,6 +29,7 @@ import {
 const RETRIEVE_LIMIT = 20;
 const PROMPT_SOURCE_LIMIT = 5;
 const HISTORY_LIMIT = 8;
+const HOUSE_RULE_LIMIT = 20;
 
 const bodySchema = z.object({
 	question: z.string().trim().min(3, 'Ask a rule question (3+ characters)').max(500),
@@ -90,7 +92,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 		content: parsed.question
 	});
 
-	const sources: PromptSource[] = retrieved.slice(0, PROMPT_SOURCE_LIMIT).map((chunk) => ({
+	const officialSources: PromptSource[] = retrieved.slice(0, PROMPT_SOURCE_LIMIT).map((chunk) => ({
 		id: chunk.id,
 		documentId: chunk.documentId,
 		section: chunk.section,
@@ -99,6 +101,24 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 		content: chunk.content,
 		kind: 'official'
 	}));
+
+	// House rules are short original text, so they are not vector-searched:
+	// the game's public rules plus the asker's own are included whole, always
+	// labelled `kind: 'house'` so they can never pass as official text.
+	const rules = await db
+		.select({ id: houseRules.id, title: houseRules.title, body: houseRules.body })
+		.from(houseRules)
+		.where(
+			and(
+				eq(houseRules.gameId, game.id),
+				or(eq(houseRules.visibility, 'public'), eq(houseRules.authorId, locals.user.id))
+			)
+		)
+		.orderBy(asc(houseRules.createdAt))
+		.limit(HOUSE_RULE_LIMIT);
+	const houseSources: PromptSource[] = rules.map((rule) => houseRuleToSource(rule));
+
+	const sources: PromptSource[] = [...officialSources, ...houseSources];
 	const allCitations: Citation[] = sources.map((source) => toCitation(source, game.id));
 
 	const history = await listThreadMessages(db, locals.user.id, thread.id, HISTORY_LIMIT);

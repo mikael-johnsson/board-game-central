@@ -47,3 +47,10 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
   Fia question scored 0.191 against the real embeddings and would have been refused.
 - **2026-12-15** — Citation excerpts cap at ~220 characters on a word boundary; full
   rulebook text stays in the prompt and the private documents, never in chat UI payloads.
+- **2026-12-15** — House rules are not vector-searched: the game's public rules plus the
+  asker's own (max 20) enter the chat prompt whole as `kind: 'house'` sources, labelled
+  with the rule title. They are short original text, so search would add cost without
+  value; the label keeps them from ever reading as official rules.
+- **2026-12-15** — House rules are public by default (schema default) and attributed;
+  citations for house rules have `documentId: null`, `page: null`, and the rule title as
+  `section`.

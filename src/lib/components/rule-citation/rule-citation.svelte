@@ -14,7 +14,11 @@
 
 	const isHouse = $derived(citation.kind === 'house');
 	const sourceLine = $derived(
-		[gameName, citation.section, citation.page ? `p. ${citation.page}` : null].filter(Boolean).join(' · ')
+		isHouse
+			? [gameName, citation.title ?? citation.section ?? 'House rule'].filter(Boolean).join(' · ')
+			: [gameName, citation.section, citation.page ? `p. ${citation.page}` : null]
+					.filter(Boolean)
+					.join(' · ')
 	);
 </script>
 

@@ -169,7 +169,7 @@
 							</p>
 							{#if message.citations.length > 0}
 								<div class="space-y-3">
-									{#each message.citations as citation, index (citation.documentId + index)}
+									{#each message.citations as citation, index (index)}
 										<RuleCitation {citation} gameName={data.game.name} {index} />
 									{/each}
 								</div>
@@ -298,27 +298,75 @@
 			{/if}
 		</div>
 
+		{#if form?.houseRuleSuccess}
+			<p class="mt-4 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+				{form.houseRuleSuccess}
+			</p>
+		{:else if form?.houseRule}
+			<p class="mt-4 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+				{form.houseRule}
+			</p>
+		{/if}
+
 		{#if data.houseRules.length === 0}
 			<div class="mt-4 rounded-lg border border-dashed border-border bg-card/50 px-6 py-10 text-center">
 				<p class="text-foreground/80">No house rules for this game yet.</p>
 				<p class="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
 					When your table settles a dispute your own way, write it down here — it becomes a
-					searchable answer for the whole group.
+					labelled house source in the rule chat for this game.
 				</p>
 			</div>
 		{:else}
 			<div class="mt-4 space-y-3">
 				{#each data.houseRules as rule (rule.id)}
 					<Card>
-						<CardHeader>
+						<CardHeader class="flex flex-row items-baseline justify-between gap-4">
 							<CardTitle class="text-lg">{rule.title}</CardTitle>
+							<Badge variant="secondary" class="bg-accent/15 text-accent">House rule</Badge>
 						</CardHeader>
 						<CardContent class="text-sm leading-relaxed text-muted-foreground">
 							{rule.body}
+							<p class="mt-3 text-xs text-muted-foreground/80">
+								{rule.authorId === data.user?.id ? 'Written by you' : 'Added by another player'}
+							</p>
 						</CardContent>
 					</Card>
 				{/each}
 			</div>
+		{/if}
+
+		{#if data.user}
+			<Card class="mt-6">
+				<CardHeader>
+					<CardTitle class="text-lg">Write a house rule</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<form method="POST" action="?/createHouseRule" class="space-y-3">
+						<label class="block text-sm font-medium" for="house-title">Title</label>
+						<Input id="house-title" name="title" placeholder="e.g. Draft two cards each" required />
+						<label class="block text-sm font-medium" for="house-body">Your rule</label>
+						<textarea
+							id="house-body"
+							name="body"
+							required
+							rows="3"
+							maxlength="1000"
+							placeholder="Write the table's variant in your own words."
+							class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+						></textarea>
+						<p class="text-xs text-muted-foreground">
+							House rules are public for this game and appear in the rule chat, always marked as
+							house rules — never as official text.
+						</p>
+						<Button type="submit" size="sm">Add house rule</Button>
+					</form>
+				</CardContent>
+			</Card>
+		{:else}
+			<p class="mt-4 text-sm text-muted-foreground">
+				<a href={`/login?next=${encodeURIComponent(`/games/${data.game.slug}`)}`} class="underline decoration-accent decoration-2 underline-offset-4">Sign in</a>
+				to write a house rule.
+			</p>
 		{/if}
 	</section>
 </div>

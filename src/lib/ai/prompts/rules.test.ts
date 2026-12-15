@@ -5,6 +5,7 @@ import {
 	citationExcerpt,
 	citedCitations,
 	formatPage,
+	houseRuleToSource,
 	NO_SOURCE_ANSWER,
 	toCitation,
 	type PromptSource
@@ -51,7 +52,29 @@ describe('buildQuestionPrompt', () => {
 	it('labels house rules separately from official text', () => {
 		const house: PromptSource = { ...source, kind: 'house', section: null, pageFrom: null, pageTo: null };
 		const prompt = buildQuestionPrompt('How do we start?', [house]);
-		expect(prompt).toContain('[1] Rulebook · House rule');
+		expect(prompt).toContain('[1] House rule · House rule');
+	});
+
+	it('gives a house rule source its title as the label', () => {
+		const house = houseRuleToSource({ id: 'h1', title: 'Draft a card each', body: 'Everyone draws two cards.' });
+		const prompt = buildQuestionPrompt('How do we draft?', [house]);
+		expect(prompt).toContain('[1] Draft a card each · House rule');
+		expect(prompt).toContain('Everyone draws two cards.');
+	});
+
+	it('maps a house rule to a citation with no document or page', () => {
+		const citation = toCitation(
+			houseRuleToSource({ id: 'h1', title: 'Draft a card each', body: 'Everyone draws two cards.' }),
+			'game-1'
+		);
+		expect(citation).toMatchObject({
+			gameId: 'game-1',
+			documentId: null,
+			section: 'Draft a card each',
+			page: null,
+			kind: 'house',
+			title: 'Draft a card each'
+		});
 	});
 });
 

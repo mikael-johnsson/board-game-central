@@ -23,6 +23,15 @@ const textSchema = z.object({
 		.min(400, 'Too little text to index — paste at least a section or two of the rulebook.')
 });
 
+const houseRuleSchema = z.object({
+	title: z.string().trim().min(3, 'Give the house rule a title (3+ characters)').max(120),
+	body: z
+		.string()
+		.trim()
+		.min(10, 'Describe the house rule in a sentence or two (10+ characters).')
+		.max(1000)
+});
+
 function getEmbedder() {
 	return createEmbedder({ provider: AI_PROVIDER, apiKey: AI_API_KEY, model: AI_EMBEDDING_MODEL });
 }
@@ -183,5 +192,28 @@ export const actions: Actions = {
 		} catch (err) {
 			return fail(400, { ingest: (err as Error).message });
 		}
+	},
+
+	createHouseRule: async ({ request, params, locals }) => {
+		if (!locals.user) return fail(401, { houseRule: 'Sign in to add a house rule.' });
+
+		const form = await request.formData();
+		const parsed = houseRuleSchema.safeParse({
+			title: form.get('title'),
+			body: form.get('body')
+		});
+		if (!parsed.success) {
+			return fail(400, { houseRule: parsed.error.issues[0].message });
+		}
+
+		const game = await getGame(params.slug);
+		await getDb().insert(houseRules).values({
+			gameId: game.id,
+			authorId: locals.user.id,
+			title: parsed.data.title,
+			body: parsed.data.body,
+			visibility: 'public'
+		});
+		return { houseRuleSuccess: 'House rule added. It is now part of the rule chat for this game.' };
 	}
 };

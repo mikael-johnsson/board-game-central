@@ -17,12 +17,15 @@ export type PromptSource = {
 
 export type Citation = {
 	gameId: string;
-	documentId: string;
+	/** Null for house rules: they have no rulebook document. */
+	documentId: string | null;
 	section: string | null;
 	page: string | null;
 	kind: CitationKind;
 	/** Short display excerpt; the full text stays in the prompt only. */
 	quote: string;
+	/** House rule title, shown as the source label for house citations. */
+	title?: string | null;
 };
 
 /** Fixed honest fallback when retrieval has nothing to offer the model. */
@@ -43,21 +46,43 @@ export function citationExcerpt(content: string, maxChars = 220): string {
 }
 
 export function toCitation(source: PromptSource, gameId: string): Citation {
+	const isHouse = source.kind === 'house';
 	return {
 		gameId,
-		documentId: source.documentId,
+		documentId: isHouse ? null : source.documentId,
 		section: source.section,
-		page: formatPage(source.pageFrom, source.pageTo),
+		page: isHouse ? null : formatPage(source.pageFrom, source.pageTo),
 		kind: source.kind,
-		quote: citationExcerpt(source.content)
+		quote: citationExcerpt(source.content),
+		title: isHouse ? source.section : null
+	};
+}
+
+/** House rules are short original text, so they enter the prompt whole. */
+export function houseRuleToSource(rule: {
+	id: string;
+	title: string;
+	body: string;
+}): PromptSource {
+	return {
+		id: `house:${rule.id}`,
+		documentId: '',
+		section: rule.title,
+		pageFrom: null,
+		pageTo: null,
+		content: rule.body,
+		kind: 'house'
 	};
 }
 
 function sourceLabel(source: PromptSource): string {
+	if (source.kind === 'house') {
+		return [source.section ?? 'House rule', 'House rule'].join(' · ');
+	}
 	const parts = [
 		source.section ?? 'Rulebook',
 		formatPage(source.pageFrom, source.pageTo) ? `p. ${formatPage(source.pageFrom, source.pageTo)}` : null,
-		source.kind === 'house' ? 'House rule' : 'Official'
+		'Official'
 	].filter((part): part is string => part !== null);
 	return parts.join(' · ');
 }
@@ -76,7 +101,7 @@ export function buildRuleSystemPrompt(game: { name: string; editionNote?: string
 		'Quote the rulebook only when exact wording matters, and keep each quote to a short phrase — never a whole passage.',
 		'Cite the sources you used inline with their number in square brackets, like [1] or [2]. Every substantive claim carries a citation.',
 		'Plain sentences, no exclamation marks.',
-		'House rules are labelled as house rules in the sources. Never present a house rule as official rules text.',
+		'House rules are labelled as house rules in the sources. Never present a house rule as official rules text. When both exist, state the official rule first, then the house rule, clearly marked as the table\'s variant.',
 		`If the sources do not answer the question, reply with exactly: ${NO_SOURCE_ANSWER}`
 	].join('\n');
 }
