@@ -1,9 +1,28 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
+	import { createSupabaseBrowserClient } from '#lib/supabase/client';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	let googleBusy = $state(false);
+
+	async function signInWithGoogle() {
+		const supabase = createSupabaseBrowserClient();
+		if (!supabase || googleBusy) return;
+		googleBusy = true;
+		try {
+			await supabase.auth.signInWithOAuth({
+				provider: 'google',
+				options: {
+					redirectTo: `${location.origin}/auth/confirm?next=${encodeURIComponent(data.next)}`
+				}
+			});
+		} finally {
+			googleBusy = false;
+		}
+	}
 </script>
 
 <svelte:head><title>Sign in · Board Game Central</title></svelte:head>
@@ -36,6 +55,23 @@
 				<p class="text-sm text-destructive">{form.error}</p>
 			{/if}
 			<Button type="submit" size="lg" class="w-full">Send sign-in link</Button>
+
+			<div class="flex items-center gap-3 pt-2 text-[0.7rem] uppercase tracking-widest text-muted-foreground">
+				<span class="h-px flex-1 bg-border"></span>
+				or
+				<span class="h-px flex-1 bg-border"></span>
+			</div>
+
+			<Button
+				type="button"
+				variant="outline"
+				size="lg"
+				class="w-full"
+				onclick={signInWithGoogle}
+				disabled={!data.configured || googleBusy}
+			>
+				{googleBusy ? 'Redirecting…' : 'Continue with Google'}
+			</Button>
 		</form>
 	{/if}
 
