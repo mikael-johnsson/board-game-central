@@ -106,7 +106,7 @@
 				<CardTitle class="text-lg">Create a group</CardTitle>
 		</CardHeader>
 		<CardContent>
-				<form method="POST" class="flex items-end gap-3">
+				<form method="POST" action="?/create" class="flex items-end gap-3">
 					<div class="min-w-0 flex-1 space-y-1.5">
 						<label class="block text-sm font-medium" for="group-name">Group name</label>
 						<Input id="group-name" name="name" placeholder="e.g. Thursday Night Crew" required maxlength={60} />

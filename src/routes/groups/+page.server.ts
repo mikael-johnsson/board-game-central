@@ -45,7 +45,7 @@ export const actions: Actions = {
 		}
 	},
 
-	default: async ({ request, locals }) => {
+	create: async ({ request, locals }) => {
 		if (!locals.user) return fail(401, { error: 'Sign in to create a group.' });
 
 		const form = await request.formData();
