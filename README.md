@@ -10,7 +10,7 @@ A small web app for two things board game groups actually need:
 2. **Standings that maintain themselves.** Log a game night in a group and get wins, win
    rate, second places and streaks per player.
 
-> MVP in progress — built in 7 days. Scope and plan live in
+> MVP in progress — built in 7 days. **Live:** https://boardgame-central.vercel.app Scope and plan live in
 > [`docs/planning/`](docs/planning/2026-12-15-spanmote.md).
 
 ## Stack
