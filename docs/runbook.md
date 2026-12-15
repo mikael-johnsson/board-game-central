@@ -1,0 +1,36 @@
+# Runbook
+
+## First-time setup
+
+1. `npm install`
+2. `cp .env.example .env`
+3. Supabase → project settings → API: copy URL + anon key into `.env`.
+4. Supabase → Connect → **Session pooler** string → `DATABASE_URL`.
+5. `npm run db:push` (needs a working database connection).
+6. Supabase → Authentication → URL configuration: add
+   `http://localhost:5173/auth/confirm` and `https://<prod-domain>/auth/confirm`.
+7. `npm run dev`
+
+## Deploy (Vercel)
+
+1. Import the GitHub repo, framework preset SvelteKit (adapter-auto detects Vercel).
+2. Add the same env vars as `.env`.
+3. Set `PUBLIC_SUPABASE_URL` etc. for Production **and** Preview.
+4. Smoke test: sign in → /games → /groups.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| Amber banner "Supabase is not configured" | env vars missing | fill `.env`, restart dev server |
+| `DATABASE_URL is not set` | env missing | add it; `db:push` cannot run without it |
+| Sign-in link lands on `/login?error=link-expired` | redirect URL not allow-listed | add `/auth/confirm` in Supabase URL config |
+| Everything 500s after a Supabase outage | stale session check | hooks already tolerate this; restart the dev server |
+| `module_removed_lib` at build | `$lib` import slipped in | use `#lib/...` |
+| `$app/env/*` has no exported member | var not declared | add it to `src/env.ts` |
+
+## Migrations
+
+- Schema changes: edit `src/lib/server/db/schema.ts` → `npm run db:generate` → commit the
+  SQL → `npm run db:push` (or `db:migrate` once migrations are managed in CI).
+- RLS policies are written by hand in the same migration; they are part of the schema.

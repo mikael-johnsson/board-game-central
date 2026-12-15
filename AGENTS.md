@@ -1,0 +1,44 @@
+# AGENTS.md
+
+Board Game Central — SvelteKit 3 + Svelte 5, Supabase, Drizzle. Read `PRODUCT.md` and
+`DESIGN.md` before UI work; read `docs/DOMAIN.md` before touching data; read
+`docs/skills/scaffold/SKILL.md` before adding a route, action, endpoint or env var.
+
+## Commands
+
+- `npm run dev` — dev server (:5173)
+- `npm run check` — svelte-check; must be green before a commit
+- `npm run build` — production build
+- `npm run db:generate` / `db:push` / `db:studio` — Drizzle
+
+## Conventions
+
+- **Imports:** `#lib/...` for app code (SvelteKit 3 removed `$lib`). Never `$lib`.
+- **Env:** declare every variable in `src/env.ts` (`defineEnvVars`), then import from
+  `$app/env/public` (browser-safe) or `$app/env/private` (server-only). Never
+  `process.env` inside `src/`, never `$env/*`.
+- **Data loading:** `+page.server.ts` / `+layout.server.ts` only. No DB calls from
+  components or client code.
+- **Mutations:** form actions with `fail(...)`; progressive enhancement first.
+- **Streaming/AJAX endpoints:** `+server.ts`.
+- **DB:** all access through `src/lib/server/db`. Every new table ships with RLS
+  policies in the same change.
+- **UI:** compose shadcn-svelte primitives from `#lib/components/ui`; add new ones with
+  `npx shadcn-svelte@latest add <name>`. Do not hand-roll variants.
+- **AI:** prompts live in `src/lib/ai/prompts/`, never inline strings. Provider access
+  goes through one module so mock and real providers are interchangeable.
+- **Types:** no `any`; validate external input at the boundary.
+
+## Guardrails
+
+- Never commit secrets. `.env.example` is the contract.
+- Do not publish copyrighted rulebook text publicly; documents are private to their owner.
+- Keep `npm run check` green; a red check is not "done".
+- One vertical slice per change set; no opportunistic refactors.
+- Update `docs/decisions-log.md` when you make a small decision, and write an ADR only
+  when the choice is expensive to reverse.
+
+## Definition of done
+
+Feature works locally and in a Vercel preview · `npm run check` green · domain logic
+tested · RLS verified for new tables · docs updated · design audit run if UI changed.
