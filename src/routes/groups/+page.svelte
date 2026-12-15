@@ -21,7 +21,11 @@
 		</div>
 	</header>
 
-	{#if form?.created}
+	{#if form?.joined}
+		<div class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+			You joined <span class="font-medium">{form.joined}</span>.
+		</div>
+	{:else if form?.created}
 		<div class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
 			<p>
 				Created <span class="font-medium">{form.created}</span>. Share the invite code
@@ -31,6 +35,12 @@
 	{:else if form?.error}
 		<p class="mt-6 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
 			{form.error}
+		</p>
+	{/if}
+
+	{#if form?.join}
+		<p class="mt-4 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+			{form.join}
 		</p>
 	{/if}
 
@@ -47,7 +57,9 @@
 			{#each data.groups as group (group.id)}
 				<Card>
 					<CardHeader class="flex flex-row items-baseline justify-between gap-4">
-						<CardTitle class="text-lg">{group.name}</CardTitle>
+						<CardTitle class="text-lg">
+							<a href={`/groups/${group.id}`} class="hover:underline">{group.name}</a>
+						</CardTitle>
 						<Badge variant="secondary" class={group.role === 'owner' ? 'bg-accent/15 text-accent' : ''}>
 							{group.role === 'owner' ? 'Owner' : 'Member'}
 						</Badge>
@@ -66,18 +78,42 @@
 		</ul>
 	{/if}
 
-	<Card class="mt-10">
-		<CardHeader>
-			<CardTitle class="text-lg">Create a group</CardTitle>
+	<div class="mt-10 grid gap-4 sm:grid-cols-2">
+		<Card>
+			<CardHeader>
+				<CardTitle class="text-lg">Join with an invite code</CardTitle>
+			</CardHeader>
+			<CardContent>
+				<form method="POST" action="?/join" class="flex items-end gap-3">
+					<div class="min-w-0 flex-1 space-y-1.5">
+						<label class="block text-sm font-medium" for="invite-code">Invite code</label>
+						<Input
+							id="invite-code"
+							name="inviteCode"
+							placeholder="e.g. ABCD2345"
+							required
+							maxlength={8}
+							class="font-mono uppercase tracking-widest"
+						/>
+					</div>
+					<Button type="submit" size="sm">Join</Button>
+				</form>
+			</CardContent>
+		</Card>
+
+		<Card>
+			<CardHeader>
+				<CardTitle class="text-lg">Create a group</CardTitle>
 		</CardHeader>
 		<CardContent>
-			<form method="POST" class="flex flex-wrap items-end gap-3">
-				<div class="min-w-56 flex-1 space-y-1.5">
-					<label class="block text-sm font-medium" for="group-name">Group name</label>
-					<Input id="group-name" name="name" placeholder="e.g. Thursday Night Crew" required maxlength={60} />
-				</div>
-				<Button type="submit" size="sm">Create group</Button>
-			</form>
-		</CardContent>
-	</Card>
+				<form method="POST" class="flex items-end gap-3">
+					<div class="min-w-0 flex-1 space-y-1.5">
+						<label class="block text-sm font-medium" for="group-name">Group name</label>
+						<Input id="group-name" name="name" placeholder="e.g. Thursday Night Crew" required maxlength={60} />
+					</div>
+					<Button type="submit" size="sm">Create group</Button>
+				</form>
+			</CardContent>
+		</Card>
+	</div>
 </div>

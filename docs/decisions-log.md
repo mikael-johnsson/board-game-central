@@ -60,3 +60,7 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
 - **2026-12-15** — Invite codes are 8 characters from an unambiguous alphabet (no
   I/L/O/0/1) so they can be read aloud at a table; creation retries on collision.
   Group creation inserts the group and the owner membership in one transaction.
+- **2026-12-15** — Email invites create a `group_invites` row and, when the email matches
+  an account, a pending `group_members` row the invitee accepts on the group page.
+  Joining by invite code (typed deliberately) becomes active immediately. Members are
+  resolved from `auth.users` via read-only SQL lookup; owners cannot leave their group.
