@@ -18,3 +18,12 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
   paths, so `svelte-check` is the type gate.
 - **2026-12-15** — Standings are derived, never stored.
 - **2026-12-15** — Repo is public; no secrets, no rulebook text in git.
+- **2026-12-16** — RLS policies ship as a hand-written idempotent SQL script
+  (`scripts/db/policies.sql`, `npm run db:policies`): drizzle-kit push handles tables and
+  indexes but not policies, and policies are the authorisation boundary.
+- **2026-12-16** — `rule_chunks.tsv` is a stored generated column (`to_tsvector('english',
+  content)`) with a GIN index, declared in the schema so push keeps it in sync.
+- **2026-12-16** — Games are read-only metadata for users in the MVP (RLS: everyone can
+  read, nobody writes). User-created games would need an `owner_id` and are deferred.
+- **2026-12-16** — `db:push -- --force` is the MVP flow; migrations via `drizzle-kit
+  generate` return when the schema stabilises after day 4.

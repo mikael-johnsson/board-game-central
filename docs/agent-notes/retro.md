@@ -22,3 +22,18 @@ Five minutes at the end of each session. Only three questions.
 **Scope**
 - Nothing added. Vercel deploy deferred until a Vercel account is connected (still
   ticket `[D1] Vercel-deploy`, blocked on credentials, not on code).
+
+## Day 2 — 2026-12-16
+
+**Repeated instructions** (candidates for skills)
+- "How do I run SQL against the remote DB / add a table + policies?" → third time →
+  `db-migration` skill should exist before day 3's ingest work.
+
+**Time sinks**
+- `vercel env add` silently does not overwrite an existing key; `vercel env rm` demands
+  confirmation even with `--yes`. Cost one debugging round. Now in runbook; verify env
+  changes with `vercel env pull` from now on.
+- `db:push` without TTY needs `-- --force`.
+
+**Scope**
+- Resisted adding a "create game" flow; games stay read-only seed data for the MVP.
