@@ -21,6 +21,7 @@
 		"db:extensions": "node scripts/db/apply.mjs scripts/db/extensions.sql",
 		"db:policies": "node scripts/db/apply.mjs scripts/db/policies.sql",
 		"db:seed": "node scripts/db/apply.mjs scripts/db/seed.sql",
+		"db:verify:plays-rls": "node --env-file-if-exists=.env.local scripts/db/verify-plays-rls.mjs",
 		"test": "vitest run",
 		"eval": "tsx scripts/eval/run.ts",
 		"eval:pipeline": "tsx scripts/eval/pipeline-check.ts"

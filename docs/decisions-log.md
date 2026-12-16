@@ -67,3 +67,5 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
 - **2026-12-16** — Group invites send real email through Supabase Auth. Existing accounts use the magic-link template; new accounts use the invite template. A failed send never marks an invite as pending.
 - **2026-12-16** — An invitation is visible to its invitee from the Groups list after sign-in, and acceptance is idempotent. Revoking removes the pending membership so a stale link cannot reactivate it.
 - **2026-12-16** — Invitation history is owner-only; invitees cannot list other invitations or promote themselves. Owner membership cannot be removed or changed by member actions.
+- **2026-12-16** — Play logging uses shared, contiguous placements (`1, 1, 2`) and rejects gaps (`1, 3`) rather than silently rewriting ranks. `is_win` is stored for every placement-1 result. A game date is stored at UTC midnight and a blank score as null.
+- **2026-12-16** — Plays and results are written in one transaction with key-share locks on the group and active memberships. Direct queries still enforce active membership because the application DB role bypasses RLS.

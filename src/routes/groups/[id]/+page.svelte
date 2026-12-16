@@ -1,13 +1,20 @@
 <script lang="ts">
+	import { PlayLogCard } from '#lib/components/play-log-card';
 	import { Badge } from '#lib/components/ui/badge';
 	import { Button } from '#lib/components/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card';
 	import { Input } from '#lib/components/ui/input';
+	import type { PlayFormValues } from '#lib/server/plays';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const isPending = $derived(data.group.status === 'pending');
+	const activeMembers = $derived(data.members.filter((member) => member.status === 'active'));
+	const savedPlay = $derived(form && 'playValues' in form && form.playValues ? form.playValues as PlayFormValues : undefined);
+	const playerName = (email: string | null, userId: string) => email ?? `Player ${userId.slice(0, 8)}`;
+	const savedPlacement = (userId: string) => savedPlay?.results.find((result) => result.userId === userId)?.placement ?? '';
+	const savedScore = (userId: string) => savedPlay?.results.find((result) => result.userId === userId)?.score ?? '';
 </script>
 
 <svelte:head><title>{data.group.name} · Groups · Board Game Central</title></svelte:head>
@@ -29,6 +36,12 @@
 		</Badge>
 	</header>
 
+	{#if form?.playSuccess}
+		<p role="status" class="mt-6 rounded-[var(--radius)] border border-primary/30 bg-primary/5 px-4 py-3 text-sm">{form.playSuccess}</p>
+	{/if}
+	{#if form?.play}
+		<p role="alert" class="mt-6 rounded-[var(--radius)] border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">{form.play}</p>
+	{/if}
 	{#if form?.acceptSuccess}
 		<p role="status" class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">{form.acceptSuccess}</p>
 	{/if}
@@ -59,12 +72,94 @@
 			</form>
 		</section>
 	{:else}
+		<section class="mt-10" aria-labelledby="play-history-heading">
+			<h2 id="play-history-heading" class="text-2xl">Play history</h2>
+			{#if data.playsError}
+				<p role="alert" class="mt-4 rounded-[var(--radius)] border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">Play history could not be loaded. Reload the page to try again.</p>
+			{:else if data.plays.length === 0}
+				<div class="mt-4 rounded-[var(--radius)] border border-dashed border-border bg-card/50 px-6 py-8">
+					<p class="font-display text-xl">No plays at this table yet.</p>
+					<p class="mt-2 text-sm text-muted-foreground">The next game night will appear here, with every player’s placement.</p>
+				</div>
+			{:else}
+				<div class="mt-4 grid gap-4">
+					{#each data.plays as play (play.id)}
+						<PlayLogCard {play} />
+					{/each}
+				</div>
+			{/if}
+		</section>
+
+		<section class="mt-12 border-t border-border/80 pt-8" aria-labelledby="log-play-heading">
+			<h2 id="log-play-heading" class="text-2xl">Log a play</h2>
+			{#if data.games.length === 0}
+				<p role="alert" class="mt-4 rounded-[var(--radius)] border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">No games are available to log right now. Try reloading the page.</p>
+			{:else}
+				<p class="mt-2 max-w-xl text-sm text-muted-foreground">Choose the game and date, then enter a placement for everyone who played. Leave a score blank if you did not keep one.</p>
+				<form method="POST" action="?/logPlay" class="mt-6 max-w-2xl" aria-describedby="play-placement-help">
+					<div class="grid gap-4 sm:grid-cols-2">
+						<div class="space-y-1.5">
+							<label for="play-game" class="block text-sm font-medium">Game</label>
+							<select id="play-game" name="gameId" required class="h-8 w-full min-w-0 rounded-[var(--radius)] border border-input bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+								<option value="" disabled selected={!savedPlay?.gameId}>Choose a game</option>
+								{#each data.games as game (game.id)}
+									<option value={game.id} selected={savedPlay?.gameId === game.id}>{game.name}</option>
+								{/each}
+							</select>
+						</div>
+						<div class="space-y-1.5">
+							<label for="play-date" class="block text-sm font-medium">Date played</label>
+							<Input id="play-date" name="playedAt" type="date" required value={savedPlay?.playedAt ?? new Date().toISOString().slice(0, 10)} />
+						</div>
+					</div>
+					<fieldset class="mt-6 min-w-0">
+						<legend class="text-lg font-medium">Players and placements</legend>
+						<p id="play-placement-help" class="mt-1 text-xs leading-relaxed text-muted-foreground">Tick everyone who played. Placement 1 is the winner. Use the same placement for a tie; use consecutive places with no gaps (1, 1, 2 is valid).</p>
+						<div class="mt-3 overflow-x-auto rounded-[var(--radius)] border border-border">
+							<table class="w-full min-w-[28rem] text-sm">
+								<thead class="bg-muted/50 font-mono text-[0.7rem] uppercase tracking-[0.2em] text-muted-foreground">
+									<tr>
+										<th scope="col" class="px-3 py-2 text-left font-normal">Playing</th>
+										<th scope="col" class="px-3 py-2 text-left font-normal">Place</th>
+										<th scope="col" class="px-3 py-2 text-left font-normal">Score (optional)</th>
+									</tr>
+								</thead>
+								<tbody class="divide-y divide-border/70">
+									{#each activeMembers as member (member.userId)}
+										<tr>
+											<th scope="row" class="break-words px-3 py-2.5 text-left font-normal">
+												<label class="flex cursor-pointer items-center gap-2.5">
+													<input type="checkbox" name="participantId" value={member.userId} checked={savedPlay ? savedPlay.results.some((result) => result.userId === member.userId) : false} class="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+													<span class="break-all">{playerName(member.email, member.userId)}</span>
+												</label>
+											</th>
+											<td class="px-3 py-2.5">
+												<Input name={`placement-${member.userId}`} type="number" inputmode="numeric" min={1} max={20} step={1} value={savedPlacement(member.userId)} aria-label={`Place for ${playerName(member.email, member.userId)}`} class="w-20 rounded-[var(--radius)] font-mono tabular-nums" />
+											</td>
+											<td class="px-3 py-2.5">
+												<Input name={`score-${member.userId}`} type="number" inputmode="numeric" min={0} max={1000000} step={1} value={savedScore(member.userId)} aria-label={`Score for ${playerName(member.email, member.userId)} (optional)`} class="w-32 rounded-[var(--radius)] font-mono tabular-nums" />
+											</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+					</fieldset>
+					<div class="mt-4 space-y-1.5">
+						<label for="play-notes" class="block text-sm font-medium">Notes <span class="font-normal text-muted-foreground">(optional)</span></label>
+						<textarea id="play-notes" name="notes" rows={2} maxlength={500} placeholder="The final round, a new house rule, anything worth remembering." class="w-full resize-y rounded-[var(--radius)] border border-input bg-background px-2.5 py-2 text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{savedPlay?.notes ?? ''}</textarea>
+					</div>
+					<Button type="submit" class="mt-5">Save play</Button>
+				</form>
+			{/if}
+		</section>
+
 		<section class="mt-10">
 			<h2 class="text-2xl">Members</h2>
 			<ul class="mt-4 divide-y divide-border/70 rounded-lg border border-border/80 bg-card/60">
 				{#each data.members as member (member.userId)}
 					<li class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-						<span class="min-w-0 flex-1 truncate">{member.email ?? 'Unknown player'}</span>
+						<span class="min-w-0 flex-1 break-all">{playerName(member.email, member.userId)}</span>
 						<Badge variant={member.status === 'active' ? 'default' : 'secondary'}>
 							{member.status === 'active' ? member.role : 'pending'}
 						</Badge>

@@ -13,6 +13,7 @@ import {
 	removeMember,
 	revokeInvite
 } from '#lib/server/groups';
+import { createPlay, listPlays, PlayError, playInput, validatePlayResults, type PlayFormValues } from '#lib/server/plays';
 import { getAdminSupabase } from '#lib/supabase/admin';
 
 const emailSchema = z.object({ email: z.string().trim().toLowerCase().max(254).email('Enter a valid email address.') });
@@ -30,15 +31,66 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 	if (!membership) error(404, 'Group not found.');
 
 	const isOwner = membership.ownerId === locals.user.id;
+	const active = membership.status === 'active';
+	let plays: Awaited<ReturnType<typeof listPlays>> = [];
+	let playsError = false;
+	if (active) {
+		try {
+			plays = await listPlays(db, locals.user.id, membership.groupId);
+		} catch (err) {
+			console.error('[plays] history failed:', (err as Error).message);
+			playsError = true;
+		}
+	}
+	const [games, members] = await Promise.all([
+		active ? db.query.games.findMany({ columns: { id: true, name: true }, orderBy: (game, { asc }) => asc(game.name) }).catch((err: Error) => {
+			console.error('[plays] games failed:', err.message);
+			return [];
+		}) : [],
+		active ? listMembers(db, membership.groupId) : []
+	]);
 	return {
 		group: membership,
 		isOwner,
-		members: membership.status === 'active' ? await listMembers(db, membership.groupId) : [],
+		members,
+		games,
+		plays,
+		playsError,
 		invites: isOwner ? await listInvites(db, locals.user.id, membership.groupId) : []
 	};
 };
 
 export const actions: Actions = {
+	logPlay: async ({ request, params, locals }) => {
+		if (!locals.user) return fail(401, { play: 'Sign in to log a play.' });
+		const form = await request.formData();
+		const participantIds = form.getAll('participantId').map(String);
+		const raw: PlayFormValues = {
+			gameId: String(form.get('gameId') ?? ''),
+			playedAt: String(form.get('playedAt') ?? ''),
+			notes: String(form.get('notes') ?? ''),
+			results: participantIds.map((userId) => ({
+				userId,
+				placement: String(form.get(`placement-${userId}`) ?? ''),
+				score: String(form.get(`score-${userId}`) ?? '')
+			}))
+		};
+		const parsed = playInput.safeParse(raw);
+		const issue = parsed.success ? validatePlayResults(parsed.data.results)[0] : parsed.error.issues[0];
+		if (!parsed.success || issue) return fail(400, { play: issue?.message ?? 'Check the play details.', playValues: raw });
+		try {
+			await createPlay(getDb(), locals.user.id, params.id, parsed.data);
+			return { playSuccess: 'Play saved.' };
+		} catch (err) {
+			if (err instanceof PlayError) {
+				const status = err.code === 'forbidden' ? 403 : err.code === 'group_not_found' ? 404 : err.code === 'invalid' ? 400 : 503;
+				return fail(status, { play: err.message, playValues: raw });
+			}
+			console.error('[plays] logPlay failed:', (err as Error).message);
+			return fail(503, { play: 'Could not save this play right now. Your entries are still here; try again.', playValues: raw });
+		}
+	},
+
 	invite: async ({ request, params, locals, url }) => {
 		if (!locals.user) return fail(401, { invite: 'Sign in to invite members.', inviteEmail: '' });
 		const form = await request.formData();

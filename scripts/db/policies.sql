@@ -2,6 +2,15 @@
 -- Idempotent: safe to run repeatedly (`npm run db:policies`).
 -- Service role bypasses RLS entirely; these policies govern the anon/authenticated roles.
 
+-- Tables created through the dashboard/service role do not inherit the API grants
+-- that Supabase gives tables created through the API. Grant only the privileges the
+-- policies below are written for; anon gets no group or play access.
+grant select on public.games, public.house_rules, public.rulebook_documents, public.rule_chunks to authenticated;
+grant select, insert, update, delete on public.house_rules, public.rulebook_documents, public.rule_chunks to authenticated;
+grant select, insert, update, delete on public.groups, public.group_members, public.group_invites to authenticated;
+grant select, insert, delete on public.plays, public.play_results to authenticated;
+grant select, insert on public.chat_threads, public.chat_messages to authenticated;
+
 -- games ---------------------------------------------------------------------
 alter table games enable row level security;
 drop policy if exists "games readable by everyone" on games;

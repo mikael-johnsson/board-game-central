@@ -46,3 +46,16 @@ Share the group invite code as a fallback.
 - Schema changes: edit `src/lib/server/db/schema.ts` → `npm run db:generate` → commit the
   SQL → `npm run db:push` (or `db:migrate` once migrations are managed in CI).
 - RLS policies are written by hand in the same migration; they are part of the schema.
+
+## Verify play RLS
+
+After applying `npm run db:policies`, verify the play table grants and policies without
+leaving fixture rows:
+
+```bash
+node --env-file=.env.local scripts/db/verify-plays-rls.mjs
+```
+
+Run integration suites against a disposable database or the configured test target:
+`BGC_TEST_DATABASE_URL=... npx vitest run src/lib/server/plays.integration.test.ts src/lib/server/plays.rls.integration.test.ts`.
+The RLS integration suite skips its assertions when the target has not had policies applied.
