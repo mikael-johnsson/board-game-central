@@ -64,3 +64,6 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
   an account, a pending `group_members` row the invitee accepts on the group page.
   Joining by invite code (typed deliberately) becomes active immediately. Members are
   resolved from `auth.users` via read-only SQL lookup; owners cannot leave their group.
+- **2026-12-16** — Group invites send real email through Supabase Auth. Existing accounts use the magic-link template; new accounts use the invite template. A failed send never marks an invite as pending.
+- **2026-12-16** — An invitation is visible to its invitee from the Groups list after sign-in, and acceptance is idempotent. Revoking removes the pending membership so a stale link cannot reactivate it.
+- **2026-12-16** — Invitation history is owner-only; invitees cannot list other invitations or promote themselves. Owner membership cannot be removed or changed by member actions.

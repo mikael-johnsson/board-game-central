@@ -5,15 +5,19 @@ import { getDb } from '#lib/server/db';
 import {
 	acceptMembership,
 	getGroupForUser,
+	GroupInviteError,
 	inviteMemberByEmail,
 	leaveGroup,
 	listInvites,
-	listMembers
+	listMembers,
+	removeMember,
+	revokeInvite
 } from '#lib/server/groups';
+import { getAdminSupabase } from '#lib/supabase/admin';
 
-const emailSchema = z.object({
-	email: z.string().trim().toLowerCase().email('Enter a valid email address.')
-});
+const emailSchema = z.object({ email: z.string().trim().toLowerCase().max(254).email('Enter a valid email address.') });
+const inviteIdSchema = z.object({ inviteId: z.uuid('That invitation could not be found.') });
+const memberIdSchema = z.object({ memberId: z.uuid('That member could not be found.') });
 
 export const load: PageServerLoad = async ({ params, locals, url }) => {
 	if (locals.supabaseConfigured && !locals.user) {
@@ -29,37 +33,70 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 	return {
 		group: membership,
 		isOwner,
-		members: await listMembers(db, membership.groupId),
-		invites: isOwner ? await listInvites(db, membership.groupId) : []
+		members: membership.status === 'active' ? await listMembers(db, membership.groupId) : [],
+		invites: isOwner ? await listInvites(db, locals.user.id, membership.groupId) : []
 	};
 };
 
 export const actions: Actions = {
-	invite: async ({ request, params, locals }) => {
-		if (!locals.user) return fail(401, { invite: 'Sign in to invite members.' });
+	invite: async ({ request, params, locals, url }) => {
+		if (!locals.user) return fail(401, { invite: 'Sign in to invite members.', inviteEmail: '' });
 		const form = await request.formData();
-		const parsed = emailSchema.safeParse({ email: form.get('email') });
-		if (!parsed.success) return fail(400, { invite: parsed.error.issues[0].message });
+		const raw = String(form.get('email') ?? '');
+		const parsed = emailSchema.safeParse({ email: raw });
+		if (!parsed.success) return fail(400, { invite: parsed.error.issues[0].message, inviteEmail: raw });
 
 		try {
-			const { knownUser } = await inviteMemberByEmail(getDb(), locals.user.id, params.id, parsed.data.email);
+			const { knownUser } = await inviteMemberByEmail(
+				getDb(), getAdminSupabase(), locals.user.id, params.id, parsed.data.email, url.origin
+			);
 			return {
 				inviteSuccess: knownUser
-					? `Invited ${parsed.data.email}. They will see the group with an Accept prompt.`
-					: `Recorded an invite for ${parsed.data.email}. They can join with the invite code.`
+					? `Invitation email sent to ${parsed.data.email}. They can sign in and accept it from Groups.`
+					: `Invitation email sent to ${parsed.data.email}. After signing in, they can accept it from Groups.`
 			};
 		} catch (err) {
-			return fail(400, { invite: (err as Error).message });
+			if (err instanceof GroupInviteError) return fail(err.code === 'owner_required' ? 403 : 400, { invite: err.message, inviteEmail: raw });
+			console.error('[groups] invite failed:', (err as Error).message);
+			return fail(503, { invite: 'Could not send the invitation right now. Try again or share the invite code.', inviteEmail: raw });
 		}
 	},
 
 	accept: async ({ params, locals }) => {
 		if (!locals.user) return fail(401, { accept: 'Sign in to accept the invitation.' });
 		try {
-			await acceptMembership(getDb(), locals.user.id, params.id);
-			return { acceptSuccess: 'You are now a member of this group.' };
+			const group = await acceptMembership(getDb(), locals.user.id, params.id);
+			return { acceptSuccess: `You are now a member of ${group.name}.` };
 		} catch (err) {
 			return fail(400, { accept: (err as Error).message });
+		}
+	},
+
+	revoke: async ({ request, params, locals }) => {
+		if (!locals.user) return fail(401, { inviteAction: 'Sign in to manage invitations.' });
+		const parsed = inviteIdSchema.safeParse({ inviteId: (await request.formData()).get('inviteId') });
+		if (!parsed.success) return fail(400, { inviteAction: parsed.error.issues[0].message });
+		try {
+			const status = await revokeInvite(getDb(), locals.user.id, params.id, parsed.data.inviteId);
+			if (status === 'not_found') return fail(404, { inviteAction: 'That pending invitation is no longer available.' });
+			return { inviteActionSuccess: 'Invitation revoked.' };
+		} catch (err) {
+			console.error('[groups] revoke failed:', (err as Error).message);
+			return fail(503, { inviteAction: 'Could not revoke that invitation right now. Try again.' });
+		}
+	},
+
+	removeMember: async ({ request, params, locals }) => {
+		if (!locals.user) return fail(401, { inviteAction: 'Sign in to manage members.' });
+		const parsed = memberIdSchema.safeParse({ memberId: (await request.formData()).get('memberId') });
+		if (!parsed.success) return fail(400, { inviteAction: parsed.error.issues[0].message });
+		try {
+			const status = await removeMember(getDb(), locals.user.id, params.id, parsed.data.memberId);
+			if (status === 'not_found') return fail(404, { inviteAction: 'That member could not be removed.' });
+			return { inviteActionSuccess: 'Member removed.' };
+		} catch (err) {
+			console.error('[groups] remove failed:', (err as Error).message);
+			return fail(503, { inviteAction: 'Could not remove that member right now. Try again.' });
 		}
 	},
 
