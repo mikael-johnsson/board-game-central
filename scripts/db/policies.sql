@@ -67,16 +67,27 @@ drop policy if exists "authors delete their house rules" on house_rules;
 create policy "authors delete their house rules" on house_rules for delete
 	using (author_id = auth.uid());
 
+-- Membership checks used by RLS policies must not query group_members recursively.
+create or replace function is_active_group_member(target_group uuid)
+returns boolean
+language sql stable security definer
+set search_path = public, pg_temp
+as $$
+	select exists (
+		select 1 from group_members m
+		where m.group_id = target_group
+			and m.user_id = (select auth.uid())
+			and m.status = 'active'
+	)
+$$;
+revoke all on function is_active_group_member(uuid) from public;
+grant execute on function is_active_group_member(uuid) to authenticated;
+
 -- groups ---------------------------------------------------------------------
 alter table groups enable row level security;
 drop policy if exists "members read their groups" on groups;
 create policy "members read their groups" on groups for select
-	using (
-		exists (
-			select 1 from group_members m
-			where m.group_id = groups.id and m.user_id = auth.uid() and m.status = 'active'
-		)
-	);
+	using (is_active_group_member(groups.id));
 
 drop policy if exists "owners create groups" on groups;
 create policy "owners create groups" on groups for insert
@@ -96,12 +107,8 @@ alter table group_members enable row level security;
 drop policy if exists "members see co-members" on group_members;
 create policy "members see co-members" on group_members for select
 	using (
-		exists (
-			select 1 from group_members m
-			where m.group_id = group_members.group_id
-				and m.user_id = auth.uid()
-				and m.status = 'active'
-		)
+		is_active_group_member(group_members.group_id)
+		or (user_id = (select auth.uid()) and status = 'pending')
 	);
 
 drop policy if exists "owners manage members" on group_members;
@@ -109,7 +116,7 @@ create policy "owners manage members" on group_members for insert
 	with check (
 		exists (
 			select 1 from groups g
-			where g.id = group_members.group_id and g.owner_id = auth.uid()
+			where g.id = group_members.group_id and g.owner_id = (select auth.uid())
 		)
 	);
 
@@ -118,21 +125,62 @@ create policy "owners remove members" on group_members for delete
 	using (
 		exists (
 			select 1 from groups g
-			where g.id = group_members.group_id and g.owner_id = auth.uid()
+			where g.id = group_members.group_id and g.owner_id = (select auth.uid())
+				and group_members.role <> 'owner' and group_members.user_id <> g.owner_id
 		)
 	);
-
 drop policy if exists "members update own membership" on group_members;
-create policy "members update own membership" on group_members for update
-	using (user_id = auth.uid())
-	with check (user_id = auth.uid());
+drop policy if exists "members accept own invitation" on group_members;
+
+drop policy if exists "owners manage membership status" on group_members;
+create policy "owners manage membership status" on group_members for update
+	using (
+		exists (
+			select 1 from groups g
+			where g.id = group_members.group_id and g.owner_id = (select auth.uid())
+		)
+		and group_members.role <> 'owner' and group_members.user_id <> (select auth.uid())
+	)
+	with check (
+		role = 'member'
+		and user_id <> (select auth.uid())
+		and exists (
+			select 1 from groups g
+			where g.id = group_members.group_id and g.owner_id = (select auth.uid())
+		)
+	);
 
 -- group_invites ----------------------------------------------------------------
 alter table group_invites enable row level security;
 drop policy if exists "owners manage invites" on group_invites;
-create policy "owners manage invites" on group_invites for all
-	using (invited_by = auth.uid())
-	with check (invited_by = auth.uid());
+drop policy if exists "owners read group invitations" on group_invites;
+create policy "owners read group invitations" on group_invites for select
+	using (
+		exists (select 1 from groups g where g.id = group_id and g.owner_id = (select auth.uid()))
+	);
+
+drop policy if exists "owners create invitations" on group_invites;
+create policy "owners create invitations" on group_invites for insert
+	with check (
+		invited_by = (select auth.uid())
+		and exists (select 1 from groups g where g.id = group_id and g.owner_id = (select auth.uid()))
+	);
+
+drop policy if exists "owners update invitations" on group_invites;
+create policy "owners update invitations" on group_invites for update
+	using (
+		exists (select 1 from groups g where g.id = group_id and g.owner_id = (select auth.uid()))
+	)
+	with check (
+		invited_by = (select auth.uid())
+		and exists (select 1 from groups g where g.id = group_id and g.owner_id = (select auth.uid()))
+	);
+
+drop policy if exists "owners delete invitations" on group_invites;
+create policy "owners delete invitations" on group_invites for delete
+	using (
+		exists (select 1 from groups g where g.id = group_id and g.owner_id = (select auth.uid()))
+	);
 
 -- plays -----------------------------------------------------------------------
 alter table plays enable row level security;

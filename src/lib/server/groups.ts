@@ -1,6 +1,9 @@
 import { and, asc, count, eq, sql } from 'drizzle-orm';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppDb } from './db/client';
 import { groupInvites, groupMembers, groups } from './db/schema';
+
+export type GroupEmailSender = Pick<SupabaseClient, 'auth'>;
 
 export type GroupSummary = {
 	id: string;
@@ -10,6 +13,7 @@ export type GroupSummary = {
 	createdAt: Date;
 	memberCount: number;
 	role: 'owner' | 'member';
+	pendingInvites: number;
 };
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -60,18 +64,29 @@ export async function listGroupsForUser(db: AppDb, userId: string): Promise<Grou
 			memberCount: sql<number>`(
 				select count(*)::int from group_members m2
 				where m2.group_id = ${groups.id} and m2.status = 'active'
+			)`,
+			pendingInvites: sql<number>`(
+				select count(*)::int from group_invites i
+				where i.group_id = ${groups.id} and i.status = 'pending'
+					and i.email = lower(btrim((select u.email from auth.users u where u.id = ${userId})))
 			)`
 		})
 		.from(groups)
 		.innerJoin(
 			groupMembers,
-			and(eq(groupMembers.groupId, groups.id), eq(groupMembers.userId, userId), eq(groupMembers.status, 'active'))
+			and(eq(groupMembers.groupId, groups.id), eq(groupMembers.userId, userId))
 		)
+		.leftJoin(
+			groupInvites,
+			sql`${groupInvites.groupId} = ${groups.id} and ${groupInvites.status} = 'pending' and ${groupInvites.email} = lower(btrim((select u.email from auth.users u where u.id = ${userId})))`
+		)
+		.where(sql`${groupMembers.status} = 'active' or (${groupMembers.status} = 'pending' and ${groupInvites.id} is not null)`)
 		.orderBy(groups.createdAt);
 
 	return rows.map((row) => ({
 		...row,
-		memberCount: Number(row.memberCount)
+		memberCount: Number(row.memberCount),
+		pendingInvites: Number(row.pendingInvites)
 	}));
 }
 
@@ -133,7 +148,23 @@ export async function getGroupForUser(
 		.innerJoin(groupMembers, eq(groupMembers.groupId, groups.id))
 		.where(and(eq(groups.id, groupId), eq(groupMembers.userId, userId)))
 		.limit(1);
-	return row ?? null;
+	if (row && row.status === 'active') return row;
+	const [invite] = await db.execute<{ name: string; owner_id: string; invite_code: string; created_at: Date; email: string }>(sql`
+		select g.name, g.owner_id, g.invite_code, g.created_at, i.email
+		from groups g join group_invites i on i.group_id = g.id
+		where g.id = ${groupId} and i.status = 'pending'
+			and i.email = (select lower(btrim(email)) from auth.users where id = ${userId})
+		limit 1
+	`);
+	return invite ? {
+		groupId,
+		name: invite.name,
+		ownerId: invite.owner_id,
+		inviteCode: invite.invite_code,
+		createdAt: new Date(invite.created_at),
+		role: 'member' as const,
+		status: 'pending' as const
+	} : null;
 }
 
 export type GroupMember = {
@@ -169,7 +200,8 @@ export type PendingInvite = {
 	createdAt: Date;
 };
 
-export async function listInvites(db: AppDb, groupId: string): Promise<PendingInvite[]> {
+/** Owner-only email invitation history; active members cannot list other invitees. */
+export async function listInvites(db: AppDb, ownerId: string, groupId: string): Promise<PendingInvite[]> {
 	const rows = await db
 		.select({
 			id: groupInvites.id,
@@ -178,110 +210,200 @@ export async function listInvites(db: AppDb, groupId: string): Promise<PendingIn
 			createdAt: groupInvites.createdAt
 		})
 		.from(groupInvites)
-		.where(and(eq(groupInvites.groupId, groupId), eq(groupInvites.status, 'pending')))
-		.orderBy(asc(groupInvites.createdAt));
-	return rows.map((row) => ({ ...row, status: row.status as PendingInvite['status'] }));
+		.innerJoin(groups, eq(groups.id, groupInvites.groupId))
+		.where(and(eq(groupInvites.groupId, groupId), eq(groups.ownerId, ownerId)))
+		.orderBy(asc(groupInvites.createdAt), asc(groupInvites.id));
+	return rows;
+}
+
+export type GroupInviteErrorCode =
+	| 'owner_required'
+	| 'already_member'
+	| 'email_not_sent';
+
+/** The owner can report failures without turning Supabase messages into an email oracle. */
+export class GroupInviteError extends Error {
+	constructor(readonly code: GroupInviteErrorCode, message: string) {
+		super(message);
+		this.name = 'GroupInviteError';
+	}
 }
 
 /**
- * Invites by email. Records the invite row; when the email belongs to an
- * existing account, also creates a pending membership so the invitee sees the
- * group with an Accept banner. The direct connection bypasses RLS, so owner
- * checks happen here.
+ * Sends the invitation email through Supabase's server-only admin API, then stores
+ * the invite and pending membership. Existing accounts receive a magic-link email;
+ * new accounts receive Supabase's invitation template.
  */
 export async function inviteMemberByEmail(
 	db: AppDb,
+	admin: GroupEmailSender | null,
 	ownerId: string,
 	groupId: string,
-	email: string
+	email: string,
+	appOrigin: string
 ): Promise<{ knownUser: boolean }> {
 	const [group] = await db
-		.select({ ownerId: groups.ownerId })
+		.select({ ownerId: groups.ownerId, name: groups.name })
 		.from(groups)
 		.where(eq(groups.id, groupId))
 		.limit(1);
 	if (!group || group.ownerId !== ownerId) {
-		throw new Error('Only the group owner can invite members.');
+		throw new GroupInviteError('owner_required', 'Only the group owner can invite members.');
 	}
-
-	await db
-		.insert(groupInvites)
-		.values({ groupId, email, invitedBy: ownerId, status: 'pending' })
-		.onConflictDoUpdate({
-			target: [groupInvites.groupId, groupInvites.email],
-			set: { status: 'pending' }
-		});
-
-	const invited = await db.execute<{ id: string }>(sql`
-		select id from auth.users where email = ${email} limit 1
+	if (!admin) {
+		throw new GroupInviteError('email_not_sent', 'Email invitations are not configured. You can still share the invite code.');
+	}
+	const [existing] = await db.execute<{ id: string }>(sql`
+		select u.id from auth.users u join group_members m on m.user_id = u.id
+		where m.group_id = ${groupId} and m.status = 'active' and lower(btrim(u.email)) = ${email}
+		limit 1
 	`);
-	const invitedUser = invited[0];
-	if (invitedUser) {
-		await db
-			.insert(groupMembers)
-			.values({ groupId, userId: invitedUser.id, role: 'member', status: 'pending' })
-			.onConflictDoNothing({ target: [groupMembers.groupId, groupMembers.userId] });
+	if (existing) {
+		throw new GroupInviteError('already_member', 'That player is already a member of this group.');
 	}
-	return { knownUser: Boolean(invitedUser) };
+	const [known] = await db.execute<{ id: string }>(sql`
+		select id from auth.users where lower(btrim(email)) = ${email} limit 1
+	`);
+	// The next page is fixed on this origin. Verification returns here and can only accept the caller's email.
+	const redirectTo = `${appOrigin}/auth/confirm?next=${encodeURIComponent('/groups')}`;
+	let deliveryError = false;
+	let userId: string | null = known?.id ?? null;
+	try {
+		if (userId) {
+			const { error } = await admin.auth.signInWithOtp({
+				email,
+				options: { shouldCreateUser: false, emailRedirectTo: redirectTo }
+			});
+			deliveryError = Boolean(error);
+		} else {
+			// Supabase creates the account and sends its invitation email in one call.
+			const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
+			if (error || !data?.user?.id) deliveryError = true;
+			else userId = data.user.id;
+		}
+	} catch {
+		deliveryError = true;
+	}
+	if (deliveryError || !userId) {
+		throw new GroupInviteError('email_not_sent', 'The invitation email could not be sent. Try again or share the invite code.');
+	}
+
+	try {
+		await db.transaction(async (tx) => {
+			const [invite] = await tx
+				.insert(groupInvites)
+				.values({ groupId, email, invitedBy: ownerId, status: 'pending' })
+				.onConflictDoUpdate({
+					target: [groupInvites.groupId, groupInvites.email],
+					set: { status: 'pending', invitedBy: ownerId, createdAt: new Date() }
+				})
+				.returning({ id: groupInvites.id });
+			await tx
+				.insert(groupMembers)
+				.values({ groupId, userId, role: 'member', status: 'pending' })
+				.onConflictDoUpdate({
+					target: [groupMembers.groupId, groupMembers.userId],
+					set: { status: 'pending' },
+					where: sql`${groupMembers.role} <> 'owner' and ${groupMembers.status} <> 'active'`
+				});
+			await tx.execute(sql`
+				update group_invites set status = 'pending', invited_by = ${ownerId}, created_at = now()
+				where id = ${invite.id}
+			`);
+		});
+	} catch (err) {
+		// Only the newly-created invitee may be removed here, not a pre-existing account.
+		if (!known) {
+			try {
+				await db.execute(sql`delete from group_members where group_id = ${groupId} and user_id = ${userId} and status = 'pending'`);
+				await db.execute(sql`delete from group_invites where group_id = ${groupId} and email = ${email} and status = 'pending'`);
+			} catch {
+				console.error('[groups] invite cleanup failed after email delivery');
+			}
+		}
+		console.error('[groups] invitation storage failed:', (err as Error).message);
+		throw new GroupInviteError('email_not_sent', 'The invitation could not be saved after sending. Contact the owner before trying again.');
+	}
+	return { knownUser: Boolean(known) };
 }
 
-/** Accepts the caller's pending membership and marks the matching invite accepted. */
-export async function acceptMembership(db: AppDb, userId: string, groupId: string): Promise<void> {
-	const [membership] = await db
-		.select({ id: groupMembers.id })
-		.from(groupMembers)
-		.where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId), eq(groupMembers.status, 'pending')))
-		.limit(1);
-	if (!membership) throw new Error('No pending invitation for this group.');
-
-	await db
-		.update(groupMembers)
-		.set({ status: 'active' })
-		.where(eq(groupMembers.id, membership.id));
-
-	const emailResult = await db.execute<{ email: string | null }>(sql`
-		select email from auth.users where id = ${userId} limit 1
+/** Accepts only the caller's pending membership; a repeat is a successful no-op. */
+export async function acceptMembership(db: AppDb, userId: string, groupId: string): Promise<{ status: 'active'; name: string }> {
+	const [result] = await db.execute<{ name: string; owner_id: string; status: string }>(sql`
+		select g.name, g.owner_id, m.status from groups g
+		join group_members m on m.group_id = g.id and m.user_id = ${userId}
+		where g.id = ${groupId} limit 1
 	`);
-	const email = emailResult[0]?.email;
-	if (email) {
-		await db
-			.update(groupInvites)
-			.set({ status: 'accepted' })
-			.where(and(eq(groupInvites.groupId, groupId), eq(groupInvites.email, email)));
+	if (!result) throw new Error('No invitation for this group was found for your account.');
+	if (result.status !== 'active' && result.status !== 'pending') throw new Error('This invitation is no longer available.');
+	if (result.status === 'pending') {
+		const accepted = await db.transaction(async (tx) => {
+			const [invite] = await tx.execute<{ email: string }>(sql`
+				select i.email from group_invites i
+				where i.group_id = ${groupId} and i.status = 'pending'
+					and i.email = (select lower(btrim(u.email)) from auth.users u where u.id = ${userId})
+				limit 1
+			`);
+			if (!invite) return false;
+			await tx.execute(sql`update group_invites set status = 'accepted' where group_id = ${groupId} and lower(email) = ${invite.email} and status = 'pending'`);
+			await tx.execute(sql`update group_members set status = 'active' where group_id = ${groupId} and user_id = ${userId} and role = 'member' and status = 'pending'`);
+			return true;
+		});
+		if (!accepted) throw new Error('This invitation is no longer available.');
 	}
+	return { status: 'active', name: result.name };
+}
+
+/** Revokes one pending invite for the owner and its matching pending membership, if any. */
+export async function revokeInvite(db: AppDb, ownerId: string, groupId: string, inviteId: string): Promise<'revoked' | 'not_found'> {
+	const [invite] = await db
+		.select({ email: groupInvites.email })
+		.from(groupInvites)
+		.innerJoin(groups, eq(groups.id, groupInvites.groupId))
+		.where(and(eq(groupInvites.id, inviteId), eq(groupInvites.groupId, groupId), eq(groups.ownerId, ownerId), eq(groupInvites.status, 'pending')))
+		.limit(1);
+	if (!invite) return 'not_found';
+	await db.transaction(async (tx) => {
+		await tx.execute(sql`update group_invites set status = 'revoked' where id = ${inviteId} and status = 'pending'`);
+		await tx.execute(sql`delete from group_members where group_id = ${groupId} and status = 'pending' and user_id in (select id from auth.users where lower(btrim(email)) = ${invite.email}) and role <> 'owner'`);
+	});
+	return 'revoked';
+}
+
+/** Removes a non-owner member, and ends any outstanding email invite for that member. */
+export async function removeMember(db: AppDb, ownerId: string, groupId: string, memberUserId: string): Promise<'removed' | 'not_found'> {
+	const [member] = await db.execute<{ id: string; email: string | null }>(sql`
+		select m.id, u.email from group_members m join groups g on g.id = m.group_id
+		left join auth.users u on u.id = m.user_id
+		where m.group_id = ${groupId} and m.user_id = ${memberUserId} and g.owner_id = ${ownerId}
+			and m.role <> 'owner' and m.user_id <> g.owner_id
+		limit 1
+	`);
+	if (!member) return 'not_found';
+	await db.transaction(async (tx) => {
+		await tx.execute(sql`delete from group_members where id = ${member.id} and role <> 'owner' and user_id <> ${ownerId}`);
+		if (member.email) {
+			await tx.execute(sql`update group_invites set status = 'revoked' where group_id = ${groupId} and lower(email) = ${member.email.toLocaleLowerCase('en')} and status = 'pending'`);
+		}
+	});
+	return 'removed';
 }
 
 /** Joins with an invite code: typed deliberately, so membership becomes active. */
-export async function joinGroupByCode(
-	db: AppDb,
-	userId: string,
-	inviteCode: string
-): Promise<{ id: string; name: string }> {
+export async function joinGroupByCode(db: AppDb, userId: string, inviteCode: string): Promise<{ id: string; name: string }> {
 	const [group] = await db
 		.select({ id: groups.id, name: groups.name })
 		.from(groups)
 		.where(eq(groups.inviteCode, inviteCode.trim().toUpperCase()))
 		.limit(1);
 	if (!group) throw new Error('No group matches that invite code.');
-
-	await db
-		.insert(groupMembers)
-		.values({ groupId: group.id, userId, role: 'member', status: 'active' })
-		.onConflictDoUpdate({
-			target: [groupMembers.groupId, groupMembers.userId],
-			set: { status: 'active' }
-		});
-
-	const emailResult = await db.execute<{ email: string | null }>(sql`
-		select email from auth.users where id = ${userId} limit 1
-	`);
-	const email = emailResult[0]?.email;
-	if (email) {
-		await db
-			.update(groupInvites)
-			.set({ status: 'accepted' })
-			.where(and(eq(groupInvites.groupId, group.id), eq(groupInvites.email, email)));
-	}
+	await db.transaction(async (tx) => {
+		await tx.execute(sql`
+			insert into group_members (group_id, user_id, role, status) values (${group.id}, ${userId}, 'member', 'active')
+			on conflict (group_id, user_id) do update set status = 'active'
+		`);
+		await tx.execute(sql`update group_invites set status = 'accepted' where group_id = ${group.id} and lower(email) = (select lower(btrim(email)) from auth.users where id = ${userId}) and status = 'pending'`);
+	});
 	return group;
 }
 
@@ -293,9 +415,7 @@ export async function leaveGroup(db: AppDb, userId: string, groupId: string): Pr
 		.where(eq(groups.id, groupId))
 		.limit(1);
 	if (!group) throw new Error('Group not found.');
-	if (group.ownerId === userId) {
-		throw new Error('The owner cannot leave their own group.');
-	}
+	if (group.ownerId === userId) throw new Error('The owner cannot leave their own group.');
 	await db
 		.delete(groupMembers)
 		.where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)));

@@ -69,6 +69,11 @@
 							{group.memberCount}
 							{group.memberCount === 1 ? 'member' : 'members'}
 						</p>
+						{#if group.pendingInvites > 0}
+							<p class="text-accent-foreground">
+								{group.pendingInvites} {group.pendingInvites === 1 ? 'invitation needs your answer' : 'invitations need your answer'}
+							</p>
+						{/if}
 						<p class="font-mono text-xs uppercase tracking-widest">
 							Invite code <span class="text-foreground">{group.inviteCode}</span>
 						</p>

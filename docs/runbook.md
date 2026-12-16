@@ -14,6 +14,12 @@
    logins land on prod.
 7. `npm run dev`
 
+Email invitations use Supabase Auth’s email templates through the server-only service role key.
+Configure the Supabase Auth redirect allow-list with the app origin (wildcards are fine, e.g.
+`https://<preview-domain>/**`). Existing accounts receive the magic-link template; new accounts
+receive the invite template. If the email service rejects a send, no pending invitation is stored.
+Share the group invite code as a fallback.
+
 ## Deploy (Vercel)
 
 1. Import the GitHub repo, framework preset SvelteKit (adapter-auto detects Vercel).

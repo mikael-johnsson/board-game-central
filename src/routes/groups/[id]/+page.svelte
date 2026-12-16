@@ -29,66 +29,87 @@
 		</Badge>
 	</header>
 
-	{#if isPending}
-		<div class="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-md border border-accent/40 bg-accent/10 px-4 py-3 text-sm">
-			<p>You have been invited to join this table. Accept to see its plays and standings.</p>
-			<form method="POST" action="?/accept">
-				<Button type="submit" size="sm">Accept invitation</Button>
-			</form>
-		</div>
-	{/if}
-
 	{#if form?.acceptSuccess}
-		<p class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">{form.acceptSuccess}</p>
+		<p role="status" class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">{form.acceptSuccess}</p>
 	{/if}
 	{#if form?.inviteSuccess}
-		<p class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">{form.inviteSuccess}</p>
+		<p role="status" class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">{form.inviteSuccess}</p>
+	{/if}
+	{#if form?.inviteActionSuccess}
+		<p role="status" class="mt-6 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">{form.inviteActionSuccess}</p>
 	{/if}
 	{#if form?.invite}
-		<p class="mt-6 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">{form.invite}</p>
+		<p role="alert" class="mt-6 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">{form.invite}</p>
+	{/if}
+	{#if form?.inviteAction}
+		<p role="alert" class="mt-6 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">{form.inviteAction}</p>
+	{/if}
+	{#if form?.accept}
+		<p role="alert" class="mt-6 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">{form.accept}</p>
 	{/if}
 	{#if form?.leave}
-		<p class="mt-6 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">{form.leave}</p>
+		<p role="alert" class="mt-6 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">{form.leave}</p>
 	{/if}
 
-	<section class="mt-10">
-		<h2 class="text-2xl">Members</h2>
-		<ul class="mt-4 divide-y divide-border/70 rounded-lg border border-border/80 bg-card/60">
-			{#each data.members as member (member.userId)}
-				<li class="flex items-center gap-3 px-4 py-3 text-sm">
-					<span class="min-w-0 flex-1 truncate">{member.email ?? 'Unknown player'}</span>
-					<Badge variant={member.status === 'active' ? 'default' : 'secondary'}>
-						{member.status === 'active' ? member.role : 'invited'}
-					</Badge>
-				</li>
-			{/each}
-		</ul>
-		<p class="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-			Invite code <span class="text-foreground">{data.group.inviteCode}</span>
-		</p>
-	</section>
+	{#if isPending}
+		<section class="mt-6 rounded-md border border-accent/40 bg-accent/10 px-4 py-4">
+			<p class="text-sm">You have been invited to join this table. Accept to become an active member.</p>
+			<form method="POST" action="?/accept" class="mt-3">
+				<Button type="submit" size="sm">Accept invitation</Button>
+			</form>
+		</section>
+	{:else}
+		<section class="mt-10">
+			<h2 class="text-2xl">Members</h2>
+			<ul class="mt-4 divide-y divide-border/70 rounded-lg border border-border/80 bg-card/60">
+				{#each data.members as member (member.userId)}
+					<li class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+						<span class="min-w-0 flex-1 truncate">{member.email ?? 'Unknown player'}</span>
+						<Badge variant={member.status === 'active' ? 'default' : 'secondary'}>
+							{member.status === 'active' ? member.role : 'pending'}
+						</Badge>
+						{#if data.isOwner && member.userId !== data.group.ownerId && member.status === 'active'}
+							<form method="POST" action="?/removeMember">
+								<input type="hidden" name="memberId" value={member.userId} />
+								<Button type="submit" size="xs" variant="outline" aria-label={`Remove ${member.email ?? 'this member'}`}>Remove member</Button>
+							</form>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+			<p class="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+				Invite code <span class="text-foreground">{data.group.inviteCode}</span>
+			</p>
+		</section>
+	{/if}
 
 	{#if data.isOwner}
 		<section class="mt-10">
 			<h2 class="text-2xl">Invite a player</h2>
 			<p class="mt-2 max-w-xl text-sm text-muted-foreground">
-				They will see this group with an Accept prompt. Anyone can also join with the invite code.
+				We send an email invitation. The player can sign in and accept it from Groups. Anyone can also join with the invite code.
 			</p>
 			<form method="POST" action="?/invite" class="mt-4 flex flex-wrap items-end gap-3">
 				<div class="min-w-56 flex-1 space-y-1.5">
 					<label class="block text-sm font-medium" for="invite-email">Email</label>
-					<Input id="invite-email" name="email" type="email" required placeholder="player@example.com" />
+					<Input id="invite-email" name="email" type="email" required maxlength={254} value={form?.invite ? (form.inviteEmail ?? '') : ''} placeholder="player@example.com" />
 				</div>
-				<Button type="submit" size="sm">Invite</Button>
+				<Button type="submit" size="sm">Send invitation</Button>
 			</form>
 
 			{#if data.invites.length > 0}
-				<h3 class="mt-6 text-lg">Pending invites</h3>
+				<h3 class="mt-6 text-lg">Invitations</h3>
 				<ul class="mt-2 divide-y divide-border/70 rounded-lg border border-border/80 bg-card/60 text-sm">
 					{#each data.invites as invite (invite.id)}
-						<li class="flex items-center justify-between gap-3 px-4 py-2">
-							<span class="truncate">{invite.email}</span>
-							<Badge variant="secondary">pending</Badge>
+						<li class="flex flex-wrap items-center gap-3 px-4 py-2">
+							<span class="min-w-0 flex-1 truncate">{invite.email}</span>
+							<Badge variant={invite.status === 'accepted' ? 'default' : 'secondary'}>{invite.status}</Badge>
+							{#if invite.status === 'pending'}
+								<form method="POST" action="?/revoke">
+									<input type="hidden" name="inviteId" value={invite.id} />
+									<Button type="submit" size="xs" variant="outline" aria-label={`Revoke invitation for ${invite.email}`}>Revoke invitation</Button>
+								</form>
+							{/if}
 						</li>
 					{/each}
 				</ul>
