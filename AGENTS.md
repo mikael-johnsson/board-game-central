@@ -29,6 +29,8 @@ Board Game Central — SvelteKit 3 + Svelte 5, Supabase, Drizzle. Read `PRODUCT.
 - **AI:** prompts live in `src/lib/ai/prompts/`, never inline strings. Provider access
   goes through one module so mock and real providers are interchangeable.
 - **Types:** no `any`; validate external input at the boundary.
+- **Commits:** write simple commits, understandable by humans.
+- **Branches:** unless anything else is requested, always assume pushing to branch `main`
 
 ## Review before push
 
