@@ -6,6 +6,17 @@ import { createEmbedder } from '#lib/ai/embeddings';
 import { extractPdfText } from '#lib/ingest/pdf';
 import { ingestRulebook } from '#lib/ingest/ingest';
 import { getDb } from '#lib/server/db';
+import {
+	availableTags,
+	createHouseRule,
+	deleteHouseRule,
+	houseRuleId,
+	houseRuleInput,
+	listHouseRules,
+	matchingHouseRules,
+	normalizeFilterTag,
+	updateHouseRule
+} from '#lib/server/house-rules';
 import { games, houseRules, rulebookDocuments, ruleChunks } from '#lib/server/db/schema';
 import { findLatestThread, listThreadMessages } from '#lib/server/chat';
 import { getAdminSupabase } from '#lib/supabase/admin';
@@ -23,14 +34,6 @@ const textSchema = z.object({
 		.min(400, 'Too little text to index — paste at least a section or two of the rulebook.')
 });
 
-const houseRuleSchema = z.object({
-	title: z.string().trim().min(3, 'Give the house rule a title (3+ characters)').max(120),
-	body: z
-		.string()
-		.trim()
-		.min(10, 'Describe the house rule in a sentence or two (10+ characters).')
-		.max(1000)
-});
 
 function getEmbedder() {
 	return createEmbedder({ provider: AI_PROVIDER, apiKey: AI_API_KEY, model: AI_EMBEDDING_MODEL });
@@ -42,16 +45,17 @@ async function getGame(slug: string) {
 	return game;
 }
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const db = getDb();
 	const [game] = await db.select().from(games).where(eq(games.slug, params.slug)).limit(1);
 	if (!game) error(404, `No game with slug "${params.slug}" on the shelf.`);
 
-	const rules = await db
-		.select()
-		.from(houseRules)
-		.where(eq(houseRules.gameId, game.id))
-		.orderBy(asc(houseRules.createdAt));
+	const rules = await listHouseRules(db, game.id, locals.user?.id ?? null);
+	const tags = availableTags(rules);
+	const requestedTag = url.searchParams.get('tag');
+	const selectedTag = requestedTag
+		? tags.find((tag) => normalizeFilterTag(tag) === normalizeFilterTag(requestedTag)) ?? requestedTag
+		: null;
 
 	let documents: Array<{
 		id: string;
@@ -92,9 +96,14 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			.orderBy(asc(rulebookDocuments.createdAt));
 	}
 
+	const visibleRules = matchingHouseRules(rules, selectedTag);
+
 	return {
 		game,
-		houseRules: rules,
+		houseRules: visibleRules,
+		houseRuleCount: rules.length,
+		houseRuleTags: tags,
+		selectedTag,
 		documents,
 		embedder: getEmbedder().name,
 		chat
@@ -195,25 +204,72 @@ export const actions: Actions = {
 	},
 
 	createHouseRule: async ({ request, params, locals }) => {
-		if (!locals.user) return fail(401, { houseRule: 'Sign in to add a house rule.' });
+		if (!locals.user) return fail(401, { houseRule: 'Sign in to add a house rule.', houseRuleFields: undefined, editingRuleId: undefined });
 
 		const form = await request.formData();
-		const parsed = houseRuleSchema.safeParse({
-			title: form.get('title'),
-			body: form.get('body')
-		});
+		const raw = { title: form.get('title'), body: form.get('body'), tags: form.get('tags') };
+		const parsed = houseRuleInput.safeParse(raw);
 		if (!parsed.success) {
-			return fail(400, { houseRule: parsed.error.issues[0].message });
+			return fail(400, { houseRule: parsed.error.issues[0].message, houseRuleFields: { title: String(raw.title ?? ''), body: String(raw.body ?? ''), tags: String(raw.tags ?? '') }, editingRuleId: undefined });
 		}
+		try {
+			const game = await getGame(params.slug);
+			await createHouseRule(getDb(), locals.user.id, game.id, parsed.data);
+			return { houseRuleSuccess: 'House rule added. It is now part of the rule chat for this game.' };
+		} catch (err) {
+			console.error('[house-rules] create failed:', (err as Error).message);
+			return fail(503, { houseRule: 'Could not save the house rule right now. Try again.', houseRuleFields: { title: String(raw.title ?? ''), body: String(raw.body ?? ''), tags: String(raw.tags ?? '') }, editingRuleId: undefined });
+		}
+	},
 
-		const game = await getGame(params.slug);
-		await getDb().insert(houseRules).values({
-			gameId: game.id,
-			authorId: locals.user.id,
-			title: parsed.data.title,
-			body: parsed.data.body,
-			visibility: 'public'
-		});
-		return { houseRuleSuccess: 'House rule added. It is now part of the rule chat for this game.' };
+	updateHouseRule: async ({ request, params, locals }) => {
+		if (!locals.user) return fail(401, { houseRule: 'Sign in to edit your house rule.', editingRuleId: undefined, houseRuleFields: undefined });
+
+		const form = await request.formData();
+		const raw = { title: form.get('title'), body: form.get('body'), tags: form.get('tags') };
+		const id = houseRuleId.safeParse(form.get('ruleId'));
+		const parsed = houseRuleInput.safeParse(raw);
+		if (!id.success) return fail(400, { houseRule: id.error.issues[0].message, editingRuleId: undefined, houseRuleFields: undefined });
+		if (!parsed.success) {
+			return fail(400, {
+				houseRule: parsed.error.issues[0].message,
+				houseRuleFields: { title: String(raw.title ?? ''), body: String(raw.body ?? ''), tags: String(raw.tags ?? '') },
+				editingRuleId: id.data
+			});
+		}
+		try {
+			const game = await getGame(params.slug);
+			const result = await updateHouseRule(getDb(), locals.user.id, game.id, id.data, parsed.data);
+			if (result.status === 'not_found') {
+				return fail(404, { houseRule: 'That house rule is no longer available to edit.', editingRuleId: undefined, houseRuleFields: undefined });
+			}
+			return { houseRuleSuccess: 'House rule updated. The rule chat uses the new version.' };
+		} catch (err) {
+			console.error('[house-rules] update failed:', (err as Error).message);
+			return fail(503, {
+				houseRule: 'Could not update the house rule right now. Try again.',
+				houseRuleFields: { title: String(raw.title ?? ''), body: String(raw.body ?? ''), tags: String(raw.tags ?? '') },
+				editingRuleId: id.data
+			});
+		}
+	},
+
+	deleteHouseRule: async ({ request, params, locals }) => {
+		if (!locals.user) return fail(401, { houseRule: 'Sign in to delete your house rule.', editingRuleId: undefined, houseRuleFields: undefined });
+
+		const form = await request.formData();
+		const id = houseRuleId.safeParse(form.get('ruleId'));
+		if (!id.success) return fail(400, { houseRule: id.error.issues[0].message, editingRuleId: undefined, houseRuleFields: undefined });
+		try {
+			const game = await getGame(params.slug);
+			const result = await deleteHouseRule(getDb(), locals.user.id, game.id, id.data);
+			if (result.status === 'not_found') {
+				return fail(404, { houseRule: 'That house rule is no longer available to delete.', editingRuleId: undefined, houseRuleFields: undefined });
+			}
+			return { houseRuleSuccess: 'House rule deleted. It is no longer used by the rule chat.' };
+		} catch (err) {
+			console.error('[house-rules] delete failed:', (err as Error).message);
+			return fail(503, { houseRule: 'Could not delete the house rule right now. Try again.', editingRuleId: undefined, houseRuleFields: undefined });
+		}
 	}
 };

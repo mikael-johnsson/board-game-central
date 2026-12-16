@@ -290,49 +290,123 @@
 		</div>
 	</section>
 
-	<section class="mt-12">
+	<section class="mt-12" id="house-rules" aria-labelledby="house-rules-heading">
 		<div class="flex items-baseline justify-between gap-4">
-			<h2 class="text-2xl">House rules</h2>
-			{#if data.houseRules.length > 0}
-				<Badge variant="secondary">{data.houseRules.length}</Badge>
+			<h2 id="house-rules-heading" class="text-2xl">House rules</h2>
+			{#if data.houseRuleCount > 0}
+				<Badge variant="secondary">{data.houseRuleCount}</Badge>
 			{/if}
 		</div>
 
 		{#if form?.houseRuleSuccess}
-			<p class="mt-4 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
+			<p role="status" class="mt-4 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
 				{form.houseRuleSuccess}
 			</p>
 		{:else if form?.houseRule}
-			<p class="mt-4 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+			<p role="alert" class="mt-4 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
 				{form.houseRule}
 			</p>
 		{/if}
 
-		{#if data.houseRules.length === 0}
+		{#if data.houseRuleCount === 0}
 			<div class="mt-4 rounded-lg border border-dashed border-border bg-card/50 px-6 py-10 text-center">
-				<p class="text-foreground/80">No house rules for this game yet.</p>
+				<p class="font-display text-xl">No house rules for this game yet.</p>
 				<p class="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-					When your table settles a dispute your own way, write it down here — it becomes a
+					When your table settles a dispute your own way, write it down here. It becomes a
 					labelled house source in the rule chat for this game.
 				</p>
+				{#if !data.user}
+					<p class="mt-4 text-sm">
+						<a href={`/login?next=${encodeURIComponent(`/games/${data.game.slug}#house-rules`)}`} class="underline decoration-accent decoration-2 underline-offset-4">Sign in</a>
+						to add one.
+					</p>
+				{/if}
 			</div>
 		{:else}
-			<div class="mt-4 space-y-3">
-				{#each data.houseRules as rule (rule.id)}
-					<Card>
-						<CardHeader class="flex flex-row items-baseline justify-between gap-4">
-							<CardTitle class="text-lg">{rule.title}</CardTitle>
-							<Badge variant="secondary" class="bg-accent/15 text-accent">House rule</Badge>
-						</CardHeader>
-						<CardContent class="text-sm leading-relaxed text-muted-foreground">
-							{rule.body}
-							<p class="mt-3 text-xs text-muted-foreground/80">
-								{rule.authorId === data.user?.id ? 'Written by you' : 'Added by another player'}
-							</p>
-						</CardContent>
-					</Card>
-				{/each}
-			</div>
+			{#if data.houseRuleTags.length > 0}
+				<nav class="mt-5" aria-label="Filter house rules by tag">
+					<p class="text-xs uppercase tracking-widest text-muted-foreground">Filter by tag</p>
+					<ul class="mt-2 flex flex-wrap gap-2">
+						<li>
+							<a
+								href={`/games/${encodeURIComponent(data.game.slug)}#house-rules`}
+								aria-current={!data.selectedTag ? 'true' : undefined}
+								class="inline-flex min-h-7 items-center rounded-md border px-2.5 py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {!data.selectedTag ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:border-primary/60 hover:text-foreground'}"
+							>
+								All rules
+							</a>
+						</li>
+						{#each data.houseRuleTags as tag (tag)}
+							<li>
+								<a
+									href={`/games/${encodeURIComponent(data.game.slug)}?${new URLSearchParams({ tag })}#house-rules`}
+									aria-current={data.selectedTag?.toLocaleLowerCase('en') === tag.toLocaleLowerCase('en') ? 'true' : undefined}
+									class="inline-flex min-h-7 items-center rounded-md border px-2.5 py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {data.selectedTag?.toLocaleLowerCase('en') === tag.toLocaleLowerCase('en') ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:border-primary/60 hover:text-foreground'}"
+								>
+									{tag}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</nav>
+			{/if}
+
+			{#if data.houseRules.length === 0}
+				<div class="mt-6 rounded-lg border border-dashed border-border bg-card/50 px-6 py-10 text-center">
+					<p class="font-display text-xl">No house rules match “{data.selectedTag}”.</p>
+					<p class="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+						Choose another tag or view all rules. If you wrote a rule, you can edit it to add this tag.
+					</p>
+					<Button href={`/games/${encodeURIComponent(data.game.slug)}#house-rules`} variant="link" size="sm" class="mt-3">Show all house rules</Button>
+				</div>
+			{:else}
+				<ul class="mt-6 space-y-3">
+					{#each data.houseRules as rule (rule.id)}
+						<li>
+							<Card>
+								<CardHeader class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+									<div class="min-w-0">
+										<CardTitle class="text-xl">{rule.title}</CardTitle>
+										<p class="mt-1 text-xs text-muted-foreground">
+											{rule.authorId === data.user?.id ? 'Written by you' : 'Added by another player'}
+										</p>
+									</div>
+									<Badge variant="secondary" class="bg-accent/15 text-accent">House rule</Badge>
+								</CardHeader>
+								<CardContent class="space-y-4">
+									<p class="whitespace-pre-wrap text-sm leading-relaxed">{rule.body}</p>
+									{#if rule.tags.length > 0}
+										<ul class="flex flex-wrap gap-2" aria-label="Tags">
+											{#each rule.tags as tag (tag)}
+												<li><Badge variant="outline">{tag}</Badge></li>
+											{/each}
+										</ul>
+									{/if}
+									{#if rule.authorId === data.user?.id}
+										<details class="mt-4" open={form?.editingRuleId === rule.id}>
+											<summary class="inline-flex min-h-8 cursor-pointer items-center text-sm font-medium text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Edit rule</summary>
+											<form method="POST" action="?/updateHouseRule" class="mt-3 space-y-3">
+												<input type="hidden" name="ruleId" value={rule.id} />
+												<label class="block text-sm font-medium" for={`edit-title-${rule.id}`}>Title</label>
+												<Input id={`edit-title-${rule.id}`} name="title" value={form?.editingRuleId === rule.id ? (form.houseRuleFields?.title ?? rule.title) : rule.title} required maxlength={120} />
+												<label class="block text-sm font-medium" for={`edit-body-${rule.id}`}>Your rule</label>
+												<textarea id={`edit-body-${rule.id}`} name="body" required rows="3" maxlength={1000} class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">{form?.editingRuleId === rule.id ? (form.houseRuleFields?.body ?? rule.body) : rule.body}</textarea>
+												<label class="block text-sm font-medium" for={`edit-tags-${rule.id}`}>Tags <span class="font-normal text-muted-foreground">(optional)</span></label>
+												<Input id={`edit-tags-${rule.id}`} name="tags" value={form?.editingRuleId === rule.id ? (form.houseRuleFields?.tags ?? rule.tags.join(', ')) : rule.tags.join(', ')} maxlength={240} placeholder="e.g. Setup, Starting players" />
+												<Button type="submit" size="sm">Save changes</Button>
+											</form>
+											<form method="POST" action="?/deleteHouseRule" class="mt-3">
+												<input type="hidden" name="ruleId" value={rule.id} />
+												<Button type="submit" variant="destructive" size="sm" aria-label={`Delete ${rule.title}`}>Delete rule</Button>
+											</form>
+										</details>
+									{/if}
+								</CardContent>
+							</Card>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 		{/if}
 
 		{#if data.user}
@@ -343,7 +417,7 @@
 				<CardContent>
 					<form method="POST" action="?/createHouseRule" class="space-y-3">
 						<label class="block text-sm font-medium" for="house-title">Title</label>
-						<Input id="house-title" name="title" placeholder="e.g. Draft two cards each" required />
+						<Input id="house-title" name="title" value={(form?.editingRuleId === undefined ? form?.houseRuleFields?.title : '') ?? ''} placeholder="e.g. Draft two cards each" required maxlength={120} />
 						<label class="block text-sm font-medium" for="house-body">Your rule</label>
 						<textarea
 							id="house-body"
@@ -353,7 +427,12 @@
 							maxlength="1000"
 							placeholder="Write the table's variant in your own words."
 							class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-						></textarea>
+						>{(form?.editingRuleId === undefined ? form?.houseRuleFields?.body : '') ?? ''}</textarea>
+						<label class="block text-sm font-medium" for="house-tags">Tags <span class="font-normal text-muted-foreground">(optional)</span></label>
+						<Input id="house-tags" name="tags" value={(form?.editingRuleId === undefined ? form?.houseRuleFields?.tags : '') ?? ''} maxlength={240} placeholder="e.g. Setup, Starting players" aria-describedby="house-tags-help" />
+						<p id="house-tags-help" class="text-xs text-muted-foreground">
+							Separate tags with commas. Up to 8 tags, each 24 characters or fewer.
+						</p>
 						<p class="text-xs text-muted-foreground">
 							House rules are public for this game and appear in the rule chat, always marked as
 							house rules — never as official text.
@@ -364,7 +443,7 @@
 			</Card>
 		{:else}
 			<p class="mt-4 text-sm text-muted-foreground">
-				<a href={`/login?next=${encodeURIComponent(`/games/${data.game.slug}`)}`} class="underline decoration-accent decoration-2 underline-offset-4">Sign in</a>
+				<a href={`/login?next=${encodeURIComponent(`/games/${data.game.slug}#house-rules`)}`} class="underline decoration-accent decoration-2 underline-offset-4">Sign in</a>
 				to write a house rule.
 			</p>
 		{/if}
