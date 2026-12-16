@@ -14,6 +14,7 @@ import {
 	revokeInvite
 } from '#lib/server/groups';
 import { createPlay, listPlays, PlayError, playInput, validatePlayResults, type PlayFormValues } from '#lib/server/plays';
+import { listGroupStandings, type StandingRow } from '#lib/server/standings';
 import { getAdminSupabase } from '#lib/supabase/admin';
 
 const emailSchema = z.object({ email: z.string().trim().toLowerCase().max(254).email('Enter a valid email address.') });
@@ -34,12 +35,20 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 	const active = membership.status === 'active';
 	let plays: Awaited<ReturnType<typeof listPlays>> = [];
 	let playsError = false;
+	let standings: StandingRow[] = [];
+	let standingsError = false;
 	if (active) {
 		try {
 			plays = await listPlays(db, locals.user.id, membership.groupId);
 		} catch (err) {
 			console.error('[plays] history failed:', (err as Error).message);
 			playsError = true;
+		}
+		try {
+			standings = await listGroupStandings(db, locals.user.id, membership.groupId);
+		} catch (err) {
+			console.error('[standings] load failed:', (err as Error).message);
+			standingsError = true;
 		}
 	}
 	const [games, members] = await Promise.all([
@@ -56,6 +65,8 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 		games,
 		plays,
 		playsError,
+		standings,
+		standingsError,
 		invites: isOwner ? await listInvites(db, locals.user.id, membership.groupId) : []
 	};
 };

@@ -12,7 +12,12 @@ vi.mock('#lib/server/groups', async (importOriginal) => {
 	const original = await importOriginal<typeof import('#lib/server/groups')>();
 	return { ...original, getGroupForUser: vi.fn(), listMembers: vi.fn(), listInvites: vi.fn() };
 });
+vi.mock('#lib/server/standings', async (importOriginal) => {
+	const original = await importOriginal<typeof import('#lib/server/standings')>();
+	return { ...original, listGroupStandings: vi.fn(original.listGroupStandings) };
+});
 import { getGroupForUser, listMembers, listInvites } from '#lib/server/groups';
+import { listGroupStandings } from '#lib/server/standings';
 
 const user = '53000000-0000-4000-8000-000000000001';
 const player = '53000000-0000-4000-8000-000000000002';
@@ -40,6 +45,7 @@ const groupFor = { groupId: group, name: 'Thursday table', ownerId: user, invite
 beforeEach(() => {
 	vi.mocked(createPlay).mockReset().mockResolvedValue({ id: '53000000-0000-4000-8000-000000000099' });
 	vi.mocked(listPlays).mockReset().mockResolvedValue([]);
+	vi.mocked(listGroupStandings).mockReset().mockResolvedValue([]);
 	vi.mocked(getGroupForUser).mockReset().mockResolvedValue(groupFor);
 	vi.mocked(listMembers).mockReset().mockResolvedValue([{ userId: user, email: 'owner@example.test', role: 'owner', status: 'active', joinedAt: new Date() }]);
 	vi.mocked(listInvites).mockReset().mockResolvedValue([]);
@@ -90,17 +96,25 @@ describe('group play load', () => {
 	it('loads history and entry choices only for an active member', async () => {
 		const result = await load(context(new FormData()));
 		expect(listPlays).toHaveBeenCalledWith(expect.objectContaining({ query: expect.any(Object) }), user, group);
-		expect(result).toMatchObject({ plays: [], playsError: false, members: [{ userId: user }], games: [{ id: game, name: 'Monopol' }] });
+		expect(listGroupStandings).toHaveBeenCalledWith(expect.objectContaining({ query: expect.any(Object) }), user, group);
+		expect(result).toMatchObject({ plays: [], playsError: false, standings: [], standingsError: false, members: [{ userId: user }], games: [{ id: game, name: 'Monopol' }] });
 	});
 
 	it('hides the log and history when the membership is pending or history fails', async () => {
 		vi.mocked(getGroupForUser).mockResolvedValue({ ...groupFor, status: 'pending', role: 'member' });
 		const pending = await load(context(new FormData()));
 		expect(listPlays).not.toHaveBeenCalled();
-		expect(pending).toMatchObject({ plays: [], members: [], games: [] });
+		expect(listGroupStandings).not.toHaveBeenCalled();
+		expect(pending).toMatchObject({ plays: [], standings: [], standingsError: false, members: [], games: [] });
 		vi.mocked(getGroupForUser).mockResolvedValue(groupFor);
 		vi.mocked(listPlays).mockRejectedValue(new Error('offline'));
 		const failed = await load(context(new FormData()));
 		expect(failed).toMatchObject({ plays: [], playsError: true });
+	});
+
+	it('returns an error state instead of zeroes when the standings query fails', async () => {
+		vi.mocked(listGroupStandings).mockRejectedValue(new Error('database offline'));
+		const result = await load(context(new FormData()));
+		expect(result).toMatchObject({ standings: [], standingsError: true });
 	});
 });

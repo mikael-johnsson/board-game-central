@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { PlayLogCard } from '#lib/components/play-log-card';
+	import { StandingsTable } from '#lib/components/standings-table';
 	import { Badge } from '#lib/components/ui/badge';
 	import { Button } from '#lib/components/ui/button';
 	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card';
@@ -10,6 +11,7 @@
 	let { data, form }: PageProps = $props();
 
 	const isPending = $derived(data.group.status === 'pending');
+	const pendingInvitee = $derived(data.group.status === 'pending' && data.group.role === 'member');
 	const activeMembers = $derived(data.members.filter((member) => member.status === 'active'));
 	const savedPlay = $derived(form && 'playValues' in form && form.playValues ? form.playValues as PlayFormValues : undefined);
 	const playerName = (email: string | null, userId: string) => email ?? `Player ${userId.slice(0, 8)}`;
@@ -72,7 +74,30 @@
 			</form>
 		</section>
 	{:else}
-		<section class="mt-10" aria-labelledby="play-history-heading">
+		{#if !pendingInvitee}
+			<section class="mt-10 min-w-0" aria-labelledby="standings-heading">
+				<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+					<h2 id="standings-heading" class="text-2xl">Standings</h2>
+					{#if !data.standingsError && data.plays.length > 0}
+						<p class="font-mono text-[0.7rem] uppercase tracking-[0.2em] text-muted-foreground">From {data.plays.length} {data.plays.length === 1 ? 'play' : 'plays'}</p>
+					{/if}
+				</div>
+				{#if data.standingsError}
+					<p role="alert" class="mt-4 rounded-[var(--radius)] border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">Standings could not be calculated. Reload the page to try again.</p>
+				{:else if data.standings.length === 0}
+					<div class="mt-4 rounded-[var(--radius)] border border-dashed border-border bg-card/50 px-6 py-8">
+						<p class="font-display text-xl">No active players to rank yet.</p>
+						<p class="mt-2 text-sm text-muted-foreground">Standings will appear here once active members have recorded plays.</p>
+					</div>
+				{:else}
+					<div class="mt-4 w-full min-w-0 max-w-full">
+						<StandingsTable standings={data.standings} totalPlays={data.plays.length} />
+					</div>
+				{/if}
+			</section>
+		{/if}
+
+		<section class="mt-10 min-w-0" aria-labelledby="play-history-heading">
 			<h2 id="play-history-heading" class="text-2xl">Play history</h2>
 			{#if data.playsError}
 				<p role="alert" class="mt-4 rounded-[var(--radius)] border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">Play history could not be loaded. Reload the page to try again.</p>
@@ -82,7 +107,7 @@
 					<p class="mt-2 text-sm text-muted-foreground">The next game night will appear here, with every player’s placement.</p>
 				</div>
 			{:else}
-				<div class="mt-4 grid gap-4">
+				<div class="mt-4 grid grid-cols-1 gap-4">
 					{#each data.plays as play (play.id)}
 						<PlayLogCard {play} />
 					{/each}
