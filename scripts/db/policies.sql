@@ -10,6 +10,7 @@ grant select, insert, update, delete on public.house_rules, public.rulebook_docu
 grant select, insert, update, delete on public.groups, public.group_members, public.group_invites to authenticated;
 grant select, insert, delete on public.plays, public.play_results to authenticated;
 grant select, insert on public.chat_threads, public.chat_messages to authenticated;
+grant select, insert, update, delete on public.profiles to authenticated;
 
 -- games ---------------------------------------------------------------------
 alter table games enable row level security;
@@ -91,6 +92,36 @@ as $$
 $$;
 revoke all on function is_active_group_member(uuid) from public;
 grant execute on function is_active_group_member(uuid) to authenticated;
+
+-- profiles ---------------------------------------------------------------------
+alter table profiles enable row level security;
+drop policy if exists "users manage their profile" on profiles;
+drop policy if exists "users read their profile" on profiles;
+create policy "users read their profile" on profiles for select
+	using (user_id = (select auth.uid()));
+drop policy if exists "users create their profile" on profiles;
+create policy "users create their profile" on profiles for insert
+	with check (user_id = (select auth.uid()));
+drop policy if exists "users update their profile" on profiles;
+create policy "users update their profile" on profiles for update
+	using (user_id = (select auth.uid()))
+	with check (user_id = (select auth.uid()));
+drop policy if exists "users delete their profile" on profiles;
+create policy "users delete their profile" on profiles for delete
+	using (user_id = (select auth.uid()));
+
+drop policy if exists "members read co-member profiles" on profiles;
+create policy "members read co-member profiles" on profiles for select
+	using (
+		exists (
+			select 1 from group_members viewer
+			join group_members member on member.group_id = viewer.group_id
+			where viewer.user_id = (select auth.uid())
+				and viewer.status = 'active'
+				and member.user_id = profiles.user_id
+				and member.status = 'active'
+		)
+	);
 
 -- groups ---------------------------------------------------------------------
 alter table groups enable row level security;

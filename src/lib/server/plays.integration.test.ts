@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { getTableName } from 'drizzle-orm';
 import { createDb, type AppDb } from './db/client';
-import { groupInvites, groupMembers, plays, playResults } from './db/schema';
-import { createGroup, removeMember } from './groups';
+import { groupInvites, groupMembers, plays, playResults, profiles } from './db/schema';
+import { createGroup, listMembers, removeMember } from './groups';
+import { listGroupStandings } from './standings';
 import { createPlay, listPlays, PlayError, type PlayInput } from './plays';
 
 const url = process.env.BGC_TEST_DATABASE_URL;
@@ -181,6 +182,39 @@ suite('play persistence and membership', () => {
 		} finally {
 			errorLog.mockRestore();
 			await db.execute(sql`delete from groups where id = ${temp.id}`);
+		}
+	});
+});
+
+suite('profile-backed display names', () => {
+	it('uses usernames for plays, group members and standings, then falls back to email', async () => {
+		const profileUrl = process.env.BGC_TEST_DATABASE_URL;
+		if (!profileUrl) return;
+		const owner = '56000000-0000-4000-8000-000000000001';
+		const member = '56000000-0000-4000-8000-000000000002';
+		const groupName = 'Profile display integration test';
+		const { db, close } = createDb(profileUrl);
+		try {
+			await db.execute(sql`delete from groups where name = ${groupName}`);
+			await db.execute(sql`delete from profiles where user_id in (${owner}, ${member})`);
+			await db.execute(sql`delete from auth.users where id in (${owner}, ${member})`);
+			await db.execute(sql`insert into auth.users (id, email) values (${owner}, 'profile-owner@example.test'), (${member}, 'profile-member@example.test')`);
+			const game = (await db.execute<{ id: string }>(sql`select id from games limit 1`))[0].id;
+			const group = await createGroup(db, owner, groupName);
+			await db.insert(groupMembers).values({ groupId: group.id, userId: member, status: 'active' });
+			await db.insert(profiles).values([{ userId: owner, username: 'TableHost' }, { userId: member, username: 'LuckyDice' }]);
+			await createPlay(db, owner, group.id, { gameId: game, playedAt: '2026-12-16', notes: null, results: [{ userId: owner, placement: 1, score: 10 }, { userId: member, placement: 2, score: 8 }] });
+			expect((await listPlays(db, owner, group.id))[0].loggerUsername).toBe('TableHost');
+			expect((await listPlays(db, owner, group.id))[0].results.find((row) => row.userId === member)?.username).toBe('LuckyDice');
+			expect((await listMembers(db, group.id)).find((row) => row.userId === owner)?.username).toBe('TableHost');
+			expect((await listGroupStandings(db, owner, group.id)).find((row) => row.userId === member)?.username).toBe('LuckyDice');
+			await db.execute(sql`delete from profiles where user_id = ${member}`);
+			expect((await listGroupStandings(db, owner, group.id)).find((row) => row.userId === member)).toMatchObject({ username: null, email: 'profile-member@example.test' });
+		} finally {
+			await db.execute(sql`delete from groups where name = ${groupName}`);
+			await db.execute(sql`delete from profiles where user_id in (${owner}, ${member})`);
+			await db.execute(sql`delete from auth.users where id in (${owner}, ${member})`);
+			await close();
 		}
 	});
 });

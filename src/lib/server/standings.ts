@@ -1,11 +1,13 @@
 import { eq, sql } from 'drizzle-orm';
 import { plays, playResults } from './db/schema';
 import type { AppDb } from './db/client';
+import { listProfiles } from './profiles';
 
 /** A row in a single group's standings; it is never persisted. */
 export type StandingRow = {
 	userId: string;
 	email: string | null;
+	username?: string | null;
 	plays: number;
 	wins: number;
 	winRate: number;
@@ -21,7 +23,7 @@ export type StandingPlay = {
 	results: { userId: string; placement: number }[];
 };
 
-export type StandingMember = { userId: string; email: string | null; status: 'active' | 'pending' };
+export type StandingMember = { userId: string; email: string | null; username?: string | null; status: 'active' | 'pending' };
 
 /**
  * Read only active memberships first and derive the rows on every load. The direct
@@ -42,7 +44,8 @@ export async function listGroupStandings(db: AppDb, viewerId: string, groupId: s
 			.from(plays).where(sql`${plays.groupId} = ${groupId}`).orderBy(plays.playedAt, plays.createdAt, plays.id);
 		const resultRows = gameNightRows.length === 0 ? [] : await tx.select({ playId: playResults.playId, userId: playResults.userId, placement: playResults.placement })
 			.from(playResults).innerJoin(plays, eq(playResults.playId, plays.id)).where(eq(plays.groupId, groupId)).orderBy(playResults.placement, playResults.id);
-		const members = access.map((row): StandingMember => ({ userId: row.user_id, email: row.email, status: 'active' }));
+		const usernames = await listProfiles(tx, access.map((row) => row.user_id));
+		const members = access.map((row): StandingMember => ({ userId: row.user_id, email: row.email, username: usernames.get(row.user_id) ?? null, status: 'active' }));
 		const results = new Map<string, { userId: string; placement: number }[]>();
 		for (const row of resultRows) results.set(row.playId, [...(results.get(row.playId) ?? []), { userId: row.userId, placement: row.placement }]);
 		return calculateStandings(members, gameNightRows.map((play) => ({ ...play, results: results.get(play.id) ?? [] })));
@@ -57,7 +60,7 @@ export function calculateStandings(members: readonly StandingMember[], plays: re
 	const byPlayer = new Map<string, StandingRow>();
 	for (const member of members) {
 		if (member.status !== 'active') continue;
-		byPlayer.set(member.userId, { userId: member.userId, email: member.email, plays: 0, wins: 0, winRate: 0, secondPlaces: 0, currentStreak: 0 });
+		byPlayer.set(member.userId, { userId: member.userId, email: member.email, username: member.username ?? null, plays: 0, wins: 0, winRate: 0, secondPlaces: 0, currentStreak: 0 });
 	}
 	const chronological = [...plays].sort((a, b) =>
 		a.playedAt.getTime() - b.playedAt.getTime() || a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
@@ -78,5 +81,5 @@ export function calculateStandings(members: readonly StandingMember[], plays: re
 	}
 	return [...byPlayer.values()]
 		.map((row) => ({ ...row, winRate: row.plays === 0 ? 0 : row.wins / row.plays }))
-		.sort((a, b) => b.winRate - a.winRate || b.wins - a.wins || b.secondPlaces - a.secondPlaces || b.currentStreak - a.currentStreak || (a.email ?? '').localeCompare(b.email ?? '', 'en', { sensitivity: 'base' }) || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
+		.sort((a, b) => b.winRate - a.winRate || b.wins - a.wins || b.secondPlaces - a.secondPlaces || b.currentStreak - a.currentStreak || (a.username ?? a.email ?? '').localeCompare(b.username ?? b.email ?? '', 'en', { sensitivity: 'base' }) || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
 }

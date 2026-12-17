@@ -1,6 +1,7 @@
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppDb } from './db/client';
+import { listProfiles } from './profiles';
 import { groupInvites, groupMembers, groups } from './db/schema';
 
 export type GroupEmailSender = Pick<SupabaseClient, 'auth'>;
@@ -170,6 +171,7 @@ export async function getGroupForUser(
 export type GroupMember = {
 	userId: string;
 	email: string | null;
+	username?: string | null;
 	role: 'owner' | 'member';
 	status: 'pending' | 'active';
 	joinedAt: Date;
@@ -184,9 +186,11 @@ export async function listMembers(db: AppDb, groupId: string): Promise<GroupMemb
 		where m.group_id = ${groupId}
 		order by case m.role when 'owner' then 0 else 1 end, m.joined_at
 	`);
+	const usernames = await listProfiles(db, result.map((row) => row.user_id));
 	return result.map((row) => ({
 		userId: row.user_id,
 		email: row.email,
+		username: usernames.get(row.user_id) ?? null,
 		role: row.role as GroupMember['role'],
 		status: row.status as GroupMember['status'],
 		joinedAt: new Date(row.joined_at)

@@ -7,11 +7,12 @@
 
 	let { data, children }: LayoutProps = $props();
 
-	const links = [
+	const links = $derived([
 		{ href: '/', label: 'Home' },
 		{ href: '/games', label: 'Games' },
-		{ href: '/groups', label: 'Groups' }
-	];
+		{ href: '/groups', label: 'Groups' },
+		...(data.user ? [{ href: '/profile', label: 'Profile' }] : [])
+	]);
 
 	const isActive = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
@@ -54,7 +55,7 @@
 			<div class="ml-auto flex items-center gap-3 text-sm">
 				{#if data.user}
 					<span class="hidden max-w-48 truncate text-muted-foreground sm:inline"
-						>{data.user.email}</span
+						>{data.username || data.user.email}</span
 					>
 					<form method="POST" action="/logout">
 						<Button variant="ghost" size="sm" type="submit">Sign out</Button>

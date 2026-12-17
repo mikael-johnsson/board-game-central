@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { groupMembers, groups, plays, playResults } from './db/schema';
 import { z } from 'zod';
 import type { AppDb } from './db/client';
+import { listProfiles } from './profiles';
 
 /** Results stay bounded so one entry cannot exhaust the request or UI. */
 export const MAX_PLAY_PARTICIPANTS = 20;
@@ -40,6 +41,7 @@ export type PlayFormValues = {
 export type PlayResultSummary = {
 	userId: string;
 	email: string | null;
+	username?: string | null;
 	placement: number;
 	score: number | null;
 };
@@ -53,6 +55,7 @@ export type PlaySummary = {
 	notes: string | null;
 	loggedBy: string;
 	loggerEmail: string | null;
+	loggerUsername?: string | null;
 	results: PlayResultSummary[];
 };
 
@@ -136,16 +139,17 @@ export async function listPlays(db: AppDb, userId: string, groupId: string): Pro
 		left join auth.users player on player.id = r.user_id
 		where p.group_id = ${groupId}
 		order by p.played_at desc, p.created_at desc, p.id desc, r.placement, r.id`);
+	const usernames = await listProfiles(db, [...new Set(rows.flatMap((row) => [row.logged_by, row.user_id]))]);
 	const plays = new Map<string, PlaySummary>();
 	for (const row of rows) {
 		let play = plays.get(row.id);
 		if (!play) {
 			play = { id: row.id, gameId: row.game_id, gameName: row.game_name, gameSlug: row.game_slug,
 				playedAt: new Date(row.played_at), notes: row.notes, loggedBy: row.logged_by,
-				loggerEmail: row.logger_email, results: [] };
+				loggerEmail: row.logger_email, loggerUsername: usernames.get(row.logged_by) ?? null, results: [] };
 			plays.set(row.id, play);
 		}
-		play.results.push({ userId: row.user_id, email: row.email, placement: row.placement, score: row.score });
+		play.results.push({ userId: row.user_id, email: row.email, username: usernames.get(row.user_id) ?? null, placement: row.placement, score: row.score });
 	}
 	return [...plays.values()];
 }

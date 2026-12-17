@@ -10,6 +10,7 @@ import {
 	text,
 	timestamp,
 	unique,
+	uniqueIndex,
 	uuid
 } from 'drizzle-orm/pg-core';
 
@@ -130,6 +131,22 @@ export const houseRules = pgTable(
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('house_rules_game_idx').on(t.gameId)]
+);
+
+// ---------------------------------------------------------------------------
+// Profiles
+// ---------------------------------------------------------------------------
+
+export const profiles = pgTable(
+	'profiles',
+	{
+		userId: uuid('user_id').primaryKey(),
+		/** Display name; normalization is enforced by the application and unique index. */
+		username: text('username').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [uniqueIndex('profiles_username_normalized_unique').on(sql`lower(${t.username})`)]
 );
 
 // ---------------------------------------------------------------------------
@@ -268,6 +285,7 @@ export type NewGame = typeof games.$inferInsert;
 export type RuleChunk = typeof ruleChunks.$inferSelect;
 export type HouseRule = typeof houseRules.$inferSelect;
 export type Group = typeof groups.$inferSelect;
+export type Profile = typeof profiles.$inferSelect;
 export type Play = typeof plays.$inferSelect;
 export type PlayResult = typeof playResults.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;

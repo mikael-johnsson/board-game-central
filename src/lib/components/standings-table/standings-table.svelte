@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { Badge } from '#lib/components/ui/badge';
 	import type { StandingRow } from '#lib/server/standings';
+	import { displayName } from '#lib/display';
 
 	let { standings, totalPlays }: { standings: StandingRow[]; totalPlays: number } = $props();
 
-	const playerName = (row: StandingRow) => row.email ?? `Player ${row.userId.slice(0, 8)}`;
+	const playerName = (row: StandingRow) => displayName(row, row.userId);
 	const formatRate = (rate: number) => `${(rate * 100).toLocaleString('en', { maximumFractionDigits: 1 })}%`;
 </script>
 

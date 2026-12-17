@@ -15,8 +15,8 @@ const byId = (rows: ReturnType<typeof calculateStandings>, member: StandingMembe
 describe('derived group standings', () => {
 	it('returns every active member with zeroes when the group has no plays', () => {
 		expect(calculateStandings([alice, bob, { ...carol, status: 'pending' }], [])).toEqual([
-			{ userId: alice.userId, email: alice.email, plays: 0, wins: 0, winRate: 0, secondPlaces: 0, currentStreak: 0 },
-			{ userId: bob.userId, email: bob.email, plays: 0, wins: 0, winRate: 0, secondPlaces: 0, currentStreak: 0 }
+			{ userId: alice.userId, email: alice.email, username: null, plays: 0, wins: 0, winRate: 0, secondPlaces: 0, currentStreak: 0 },
+			{ userId: bob.userId, email: bob.email, username: null, plays: 0, wins: 0, winRate: 0, secondPlaces: 0, currentStreak: 0 }
 		]);
 	});
 

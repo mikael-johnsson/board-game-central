@@ -6,6 +6,7 @@
 	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card';
 	import { Input } from '#lib/components/ui/input';
 	import type { PlayFormValues } from '#lib/server/plays';
+	import { displayName } from '#lib/display';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -14,7 +15,7 @@
 	const pendingInvitee = $derived(data.group.status === 'pending' && data.group.role === 'member');
 	const activeMembers = $derived(data.members.filter((member) => member.status === 'active'));
 	const savedPlay = $derived(form && 'playValues' in form && form.playValues ? form.playValues as PlayFormValues : undefined);
-	const playerName = (email: string | null, userId: string) => email ?? `Player ${userId.slice(0, 8)}`;
+	const playerName = (person: { email: string | null; username?: string | null }, userId: string) => displayName(person, userId);
 	const savedPlacement = (userId: string) => savedPlay?.results.find((result) => result.userId === userId)?.placement ?? '';
 	const savedScore = (userId: string) => savedPlay?.results.find((result) => result.userId === userId)?.score ?? '';
 </script>
@@ -155,14 +156,14 @@
 											<th scope="row" class="sticky left-0 z-10 max-w-32 break-words bg-card py-2.5 pl-3 pr-2 text-left font-normal sm:max-w-none">
 												<label class="flex cursor-pointer items-center gap-2.5">
 													<input type="checkbox" name="participantId" value={member.userId} checked={savedPlay ? savedPlay.results.some((result) => result.userId === member.userId) : false} class="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-													<span class="break-words [overflow-wrap:anywhere]">{playerName(member.email, member.userId)}</span>
+													<span class="break-words [overflow-wrap:anywhere]">{playerName(member, member.userId)}</span>
 												</label>
 											</th>
 											<td class="px-2 py-2.5">
-												<Input name={`placement-${member.userId}`} type="number" inputmode="numeric" min={1} max={20} step={1} value={savedPlacement(member.userId)} aria-label={`Place for ${playerName(member.email, member.userId)}`} class="w-16 rounded-[var(--radius)] font-mono tabular-nums" />
+												<Input name={`placement-${member.userId}`} type="number" inputmode="numeric" min={1} max={20} step={1} value={savedPlacement(member.userId)} aria-label={`Place for ${playerName(member, member.userId)}`} class="w-16 rounded-[var(--radius)] font-mono tabular-nums" />
 											</td>
 											<td class="py-2.5 pl-2 pr-3">
-												<Input name={`score-${member.userId}`} type="number" inputmode="numeric" min={0} max={1000000} step={1} value={savedScore(member.userId)} aria-label={`Score for ${playerName(member.email, member.userId)} (optional)`} class="w-20 rounded-[var(--radius)] font-mono tabular-nums" />
+												<Input name={`score-${member.userId}`} type="number" inputmode="numeric" min={0} max={1000000} step={1} value={savedScore(member.userId)} aria-label={`Score for ${playerName(member, member.userId)} (optional)`} class="w-20 rounded-[var(--radius)] font-mono tabular-nums" />
 											</td>
 										</tr>
 									{/each}
@@ -187,14 +188,14 @@
 			<ul class="mt-4 divide-y divide-border/70 rounded-lg border border-border/80 bg-card/60">
 				{#each data.members as member (member.userId)}
 					<li class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-						<span class="min-w-0 flex-1 break-all">{playerName(member.email, member.userId)}</span>
+						<span class="min-w-0 flex-1 break-all">{playerName(member, member.userId)}</span>
 						<Badge variant={member.status === 'active' ? 'default' : 'secondary'}>
 							{member.status === 'active' ? member.role : 'pending'}
 						</Badge>
 						{#if data.isOwner && member.userId !== data.group.ownerId && member.status === 'active'}
 							<form method="POST" action="?/removeMember">
 								<input type="hidden" name="memberId" value={member.userId} />
-								<Button type="submit" size="xs" variant="outline" aria-label={`Remove ${member.email ?? 'this member'}`}>Remove member</Button>
+								<Button type="submit" size="xs" variant="outline" aria-label={`Remove ${displayName(member, member.userId)}`}>Remove member</Button>
 							</form>
 						{/if}
 					</li>
