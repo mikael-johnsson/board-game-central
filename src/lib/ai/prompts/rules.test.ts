@@ -86,7 +86,10 @@ describe('citations', () => {
 			documentId: 'doc-1',
 			section: 'Action phase',
 			page: '3–4',
-			kind: 'official'
+			kind: 'official',
+			sourceChunkId: 'chunk-1',
+			sourceHouseRuleId: null,
+			excerptTruncated: false
 		});
 	});
 
@@ -98,8 +101,10 @@ describe('citations', () => {
 
 	it('truncates the quote at a word boundary', () => {
 		const excerpt = citationExcerpt('word '.repeat(100));
-		expect(excerpt.length).toBeLessThanOrEqual(221);
-		expect(excerpt.endsWith('…')).toBe(true);
+		expect(excerpt.quote.length).toBeLessThanOrEqual(221);
+		expect(excerpt.quote.endsWith('…')).toBe(true);
+		expect(excerpt.truncated).toBe(true);
+		expect(citationExcerpt('Short quote.').truncated).toBe(false);
 	});
 });
 

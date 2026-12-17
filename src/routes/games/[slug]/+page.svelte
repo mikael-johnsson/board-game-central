@@ -170,7 +170,7 @@
 							{#if message.citations.length > 0}
 								<div class="space-y-3 border-t border-border/70 pt-4">
 									{#each message.citations as citation, index (index)}
-										<RuleCitation {citation} gameName={data.game.name} {index} />
+										<RuleCitation {citation} gameName={data.game.name} gameSlug={data.game.slug} {index} />
 									{/each}
 								</div>
 							{/if}

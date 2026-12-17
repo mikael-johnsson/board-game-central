@@ -91,3 +91,6 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
 
 - **2026-12-17** — Rule-chat history has a one-hour window. Loads prune only the viewer’s expired messages and empty threads; prompt context and visible history use the same cutoff.
 - **2026-12-17** — Chat cleanup runs opportunistically on page load or a new question. Background jobs are deferred unless database size makes them necessary.
+
+- **2026-12-17** — New chat citations store the source chunk id (official) or house-rule id, plus whether the excerpt was truncated. Existing citations without source ids remain excerpt-only.
+- **2026-12-17** — Full citation text is loaded through a server-side, owner-or-public source lookup rather than exposing rulebook text in chat history payloads.

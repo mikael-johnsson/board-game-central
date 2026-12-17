@@ -22,7 +22,9 @@ Ubiquitous language for the app. Code uses these names.
 2. **A play has exactly one winner** (placement 1). If ties at the top are allowed, every
    tied player is a winner; the standings count each as a win.
 3. **Citations are structured**, not prose: `{ gameId, documentId, section, page, kind:
-   'official' | 'house' }`. A message may cite both kinds; they are never merged.
+   'official' | 'house', sourceChunkId?, sourceHouseRuleId? }`. A message may cite both
+   kinds; they are never merged. Source ids are optional for legacy citations and are
+   resolved only through an owner-or-public server check.
 4. **House rules never masquerade as official text.** Any retrieved house rule carries
    `kind: 'house'` to the UI.
 5. **Rulebook visibility is explicit.** `private` documents are readable only by their

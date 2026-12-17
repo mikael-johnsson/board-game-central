@@ -24,6 +24,12 @@ export type Citation = {
 	kind: CitationKind;
 	/** Short display excerpt; the full text stays in the prompt only. */
 	quote: string;
+	/** Official source chunk id; null for house rules and legacy citations. */
+	sourceChunkId?: string | null;
+	/** House rule source id; null for official text and legacy citations. */
+	sourceHouseRuleId?: string | null;
+	/** Whether the stored `quote` is shorter than the permitted source. */
+	excerptTruncated?: boolean;
 	/** House rule title, shown as the source label for house citations. */
 	title?: string | null;
 };
@@ -37,23 +43,27 @@ export function formatPage(pageFrom: number | null, pageTo: number | null): stri
 	return String(pageFrom ?? pageTo);
 }
 
-export function citationExcerpt(content: string, maxChars = 220): string {
+export function citationExcerpt(content: string, maxChars = 220): { quote: string; truncated: boolean } {
 	const normalized = content.replace(/\s+/g, ' ').trim();
-	if (normalized.length <= maxChars) return normalized;
+	if (normalized.length <= maxChars) return { quote: normalized, truncated: false };
 	const cut = normalized.slice(0, maxChars);
 	const lastSpace = cut.lastIndexOf(' ');
-	return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+	return { quote: `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`, truncated: true };
 }
 
 export function toCitation(source: PromptSource, gameId: string): Citation {
 	const isHouse = source.kind === 'house';
+	const { quote, truncated } = citationExcerpt(source.content);
 	return {
 		gameId,
 		documentId: isHouse ? null : source.documentId,
 		section: source.section,
 		page: isHouse ? null : formatPage(source.pageFrom, source.pageTo),
 		kind: source.kind,
-		quote: citationExcerpt(source.content),
+		quote,
+		sourceChunkId: isHouse ? null : source.id,
+		sourceHouseRuleId: isHouse ? source.id : null,
+		excerptTruncated: truncated,
 		title: isHouse ? source.section : null
 	};
 }
