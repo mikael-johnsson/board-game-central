@@ -18,7 +18,7 @@ import {
 	updateHouseRule
 } from '#lib/server/house-rules';
 import { games, houseRules, rulebookDocuments, ruleChunks } from '#lib/server/db/schema';
-import { findLatestThread, listThreadMessages } from '#lib/server/chat';
+import { findLatestThread, listThreadMessages, pruneChatHistory } from '#lib/server/chat';
 import { getAdminSupabase } from '#lib/supabase/admin';
 import { AI_API_KEY, AI_EMBEDDING_MODEL, AI_PROVIDER } from '$app/env/private';
 import { PUBLIC_SUPABASE_URL } from '$app/env/public';
@@ -71,6 +71,11 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 	} = { threadId: null, messages: [] };
 
 	if (locals.user) {
+		try {
+			await pruneChatHistory(db, locals.user.id);
+		} catch (err) {
+			console.error('[chat] history cleanup failed:', (err as Error).message);
+		}
 		const thread = await findLatestThread(db, locals.user.id, game.id);
 		if (thread) {
 			chat = {

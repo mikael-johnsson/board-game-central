@@ -12,7 +12,7 @@ Ubiquitous language for the app. Code uses these names.
 | **Group** | A recurring table: owner, members, plays. |
 | **Play** | One game night entry: group + game + date. |
 | **Result** (`play_results`) | One player's placement in a play. |
-| **Chat thread / message** | A user's conversation about one game, with citations stored on the message. |
+| **Chat thread / message** | A user's conversation about one game, with citations stored on the message and a one-hour retention window. |
 
 ## Invariants
 

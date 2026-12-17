@@ -9,7 +9,7 @@ grant select on public.games, public.house_rules, public.rulebook_documents, pub
 grant select, insert, update, delete on public.house_rules, public.rulebook_documents, public.rule_chunks to authenticated;
 grant select, insert, update, delete on public.groups, public.group_members, public.group_invites to authenticated;
 grant select, insert, delete on public.plays, public.play_results to authenticated;
-grant select, insert on public.chat_threads, public.chat_messages to authenticated;
+grant select, insert, delete on public.chat_threads, public.chat_messages to authenticated;
 grant select, insert, update, delete on public.profiles to authenticated;
 
 -- games ---------------------------------------------------------------------
@@ -295,6 +295,12 @@ create policy "users read own messages" on chat_messages for select
 drop policy if exists "users write own messages" on chat_messages;
 create policy "users write own messages" on chat_messages for insert
 	with check (
+		exists (select 1 from chat_threads t where t.id = chat_messages.thread_id and t.user_id = auth.uid())
+	);
+
+drop policy if exists "users delete own messages" on chat_messages;
+create policy "users delete own messages" on chat_messages for delete
+	using (
 		exists (select 1 from chat_threads t where t.id = chat_messages.thread_id and t.user_id = auth.uid())
 	);
 

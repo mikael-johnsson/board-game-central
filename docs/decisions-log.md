@@ -88,3 +88,6 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
   architecture decisions.
 
 - **2026-12-17** — A `profiles` table provides optional shared usernames with a case-insensitive unique index; email remains the fallback. RLS allows self-management and read access only to active co-members.
+
+- **2026-12-17** — Rule-chat history has a one-hour window. Loads prune only the viewer’s expired messages and empty threads; prompt context and visible history use the same cutoff.
+- **2026-12-17** — Chat cleanup runs opportunistically on page load or a new question. Background jobs are deferred unless database size makes them necessary.

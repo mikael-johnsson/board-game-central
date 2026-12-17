@@ -16,7 +16,7 @@ import {
 } from '#lib/ai/prompts/rules';
 import { getDb } from '#lib/server/db';
 import { games, houseRules } from '#lib/server/db/schema';
-import { assertThread, ensureThread, listThreadMessages, saveMessage } from '#lib/server/chat';
+import { assertThread, ensureThread, listThreadMessages, pruneChatHistory, saveMessage } from '#lib/server/chat';
 import { retrieveChunks } from '#lib/server/retrieval';
 import {
 	AI_API_KEY,
@@ -76,6 +76,12 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 	} catch (err) {
 		console.error('[chat] retrieval failed:', (err as Error).message);
 		return json({ error: 'Could not search the rulebook right now. Try again.' }, { status: 502 });
+	}
+
+	try {
+		await pruneChatHistory(db, locals.user.id);
+	} catch (err) {
+		console.error('[chat] history cleanup failed:', (err as Error).message);
 	}
 
 	const thread = parsed.threadId
