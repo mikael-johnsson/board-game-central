@@ -140,29 +140,29 @@
 					<fieldset class="mt-6 min-w-0">
 						<legend class="text-lg font-medium">Players and placements</legend>
 						<p id="play-placement-help" class="mt-1 text-xs leading-relaxed text-muted-foreground">Tick everyone who played. Placement 1 is the winner. Use the same placement for a tie; use consecutive places with no gaps (1, 1, 2 is valid).</p>
-						<div class="mt-3 overflow-x-auto rounded-[var(--radius)] border border-border">
-							<table class="w-full min-w-[28rem] text-sm">
+						<div class="mt-3 overflow-x-auto rounded-[var(--radius)] border border-border" role="region" aria-label="Players and placements, scrolls sideways on narrow screens">
+							<table class="w-full min-w-[24rem] text-sm">
 								<thead class="bg-muted/50 font-mono text-[0.7rem] uppercase tracking-[0.2em] text-muted-foreground">
 									<tr>
-										<th scope="col" class="px-3 py-2 text-left font-normal">Playing</th>
-										<th scope="col" class="px-3 py-2 text-left font-normal">Place</th>
-										<th scope="col" class="px-3 py-2 text-left font-normal">Score (optional)</th>
+										<th scope="col" class="sticky left-0 z-10 bg-muted py-2 pl-3 pr-2 text-left font-normal">Playing</th>
+										<th scope="col" class="px-2 py-2 text-left font-normal">Place</th>
+										<th scope="col" class="py-2 pl-2 pr-3 text-left font-normal">Score <span class="font-sans normal-case tracking-normal">(optional)</span></th>
 									</tr>
 								</thead>
 								<tbody class="divide-y divide-border/70">
 									{#each activeMembers as member (member.userId)}
 										<tr>
-											<th scope="row" class="break-words px-3 py-2.5 text-left font-normal">
+											<th scope="row" class="sticky left-0 z-10 max-w-32 break-words bg-card py-2.5 pl-3 pr-2 text-left font-normal sm:max-w-none">
 												<label class="flex cursor-pointer items-center gap-2.5">
 													<input type="checkbox" name="participantId" value={member.userId} checked={savedPlay ? savedPlay.results.some((result) => result.userId === member.userId) : false} class="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-													<span class="break-all">{playerName(member.email, member.userId)}</span>
+													<span class="break-words [overflow-wrap:anywhere]">{playerName(member.email, member.userId)}</span>
 												</label>
 											</th>
-											<td class="px-3 py-2.5">
-												<Input name={`placement-${member.userId}`} type="number" inputmode="numeric" min={1} max={20} step={1} value={savedPlacement(member.userId)} aria-label={`Place for ${playerName(member.email, member.userId)}`} class="w-20 rounded-[var(--radius)] font-mono tabular-nums" />
+											<td class="px-2 py-2.5">
+												<Input name={`placement-${member.userId}`} type="number" inputmode="numeric" min={1} max={20} step={1} value={savedPlacement(member.userId)} aria-label={`Place for ${playerName(member.email, member.userId)}`} class="w-16 rounded-[var(--radius)] font-mono tabular-nums" />
 											</td>
-											<td class="px-3 py-2.5">
-												<Input name={`score-${member.userId}`} type="number" inputmode="numeric" min={0} max={1000000} step={1} value={savedScore(member.userId)} aria-label={`Score for ${playerName(member.email, member.userId)} (optional)`} class="w-32 rounded-[var(--radius)] font-mono tabular-nums" />
+											<td class="py-2.5 pl-2 pr-3">
+												<Input name={`score-${member.userId}`} type="number" inputmode="numeric" min={0} max={1000000} step={1} value={savedScore(member.userId)} aria-label={`Score for ${playerName(member.email, member.userId)} (optional)`} class="w-20 rounded-[var(--radius)] font-mono tabular-nums" />
 											</td>
 										</tr>
 									{/each}
@@ -181,6 +181,9 @@
 
 		<section class="mt-10">
 			<h2 class="text-2xl">Members</h2>
+			{#if data.members.length === 0}
+				<p class="mt-4 rounded-[var(--radius)] border border-dashed border-border bg-card/50 px-6 py-8 text-sm text-muted-foreground">No members are visible right now. Reload to refresh the table.</p>
+			{:else}
 			<ul class="mt-4 divide-y divide-border/70 rounded-lg border border-border/80 bg-card/60">
 				{#each data.members as member (member.userId)}
 					<li class="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
@@ -197,6 +200,7 @@
 					</li>
 				{/each}
 			</ul>
+			{/if}
 			<p class="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
 				Invite code <span class="text-foreground">{data.group.inviteCode}</span>
 			</p>
@@ -217,7 +221,9 @@
 				<Button type="submit" size="sm">Send invitation</Button>
 			</form>
 
-			{#if data.invites.length > 0}
+			{#if data.isOwner && data.invites.length === 0}
+				<p class="mt-5 text-sm text-muted-foreground">No invitations yet. Send one above, or share the invite code.</p>
+			{:else if data.invites.length > 0}
 				<h3 class="mt-6 text-lg">Invitations</h3>
 				<ul class="mt-2 divide-y divide-border/70 rounded-lg border border-border/80 bg-card/60 text-sm">
 					{#each data.invites as invite (invite.id)}

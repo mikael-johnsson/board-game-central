@@ -19,6 +19,11 @@
 		</p>
 	</header>
 
+	{#if data.chunks.length === 0}
+		<p class="mt-8 rounded-lg border border-dashed border-border bg-card/50 px-6 py-8 text-sm text-muted-foreground">
+			No chunks were stored for this rulebook. Re-index the text to populate retrieval.
+		</p>
+	{:else}
 	<ol class="mt-8 space-y-4">
 		{#each data.chunks as chunk (chunk.id)}
 			<li class="rounded-lg border border-border/80 bg-card/60 p-4">
@@ -37,4 +42,5 @@
 			</li>
 		{/each}
 	</ol>
+	{/if}
 </div>

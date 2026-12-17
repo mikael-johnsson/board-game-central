@@ -159,7 +159,7 @@
 
 				{#each messages as message (message.id)}
 					{#if message.role === 'user'}
-						<p class="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
+						<p class="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground [overflow-wrap:anywhere]">
 							{message.content}
 						</p>
 					{:else}
@@ -227,7 +227,11 @@
 			</p>
 		{/if}
 
-		{#if data.documents.length > 0}
+		{#if data.documents.length === 0 && data.user}
+			<p class="mt-4 rounded-lg border border-dashed border-border bg-card/50 px-6 py-6 text-sm text-muted-foreground">
+				No rulebooks yet. Paste or upload one below to make chat answers citable.
+			</p>
+		{:else if data.documents.length > 0}
 			<ul class="mt-4 divide-y divide-border/70 rounded-lg border border-border/80 bg-card/60">
 				{#each data.documents as doc (doc.id)}
 					<li class="flex items-center gap-4 px-4 py-3">
