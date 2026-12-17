@@ -8,6 +8,7 @@ Ubiquitous language for the app. Code uses these names.
 | **Rulebook** (`rulebook_documents`) | A rule text owned by a user: uploaded PDF, pasted text, or publisher link. Private by default. |
 | **Chunk** (`rule_chunks`) | A retrievable slice of a rulebook with section/page metadata and an embedding. |
 | **House rule** | A short, original rule variant written by a user for a specific game. Public by default, attributed. |
+| **Profile** (`profiles`) | A user’s optional public display name; email remains the fallback. Active co-members can see it. |
 | **Group** | A recurring table: owner, members, plays. |
 | **Play** | One game night entry: group + game + date. |
 | **Result** (`play_results`) | One player's placement in a play. |

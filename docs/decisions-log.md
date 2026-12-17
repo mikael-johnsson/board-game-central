@@ -86,3 +86,5 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
 - Kept implementation-level entries (e.g. email templates, invitation lifecycle,
   standings ordering, UI fixture command) in the log; they are not expensive-to-reverse
   architecture decisions.
+
+- **2026-12-17** — A `profiles` table provides optional shared usernames with a case-insensitive unique index; email remains the fallback. RLS allows self-management and read access only to active co-members.
