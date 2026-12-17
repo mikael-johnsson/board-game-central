@@ -25,7 +25,9 @@ Board Game Central — SvelteKit 3 + Svelte 5, Supabase, Drizzle. Read `PRODUCT.
   so scope every query by the authenticated user in code). Every new table ships with
   RLS policies in `scripts/db/policies.sql` in the same change.
 - **UI:** compose shadcn-svelte primitives from `#lib/components/ui`; add new ones with
-  `npx shadcn-svelte@latest add <name>`. Do not hand-roll variants.
+  `npx shadcn-svelte@latest add <name>`. Do not hand-roll variants. Read
+  `docs/skills/ui-pass/SKILL.md` before UI polish; `DESIGN.md` is provisional, so stock
+  primitives and usability beat purely stylistic overrides.
 - **AI:** prompts live in `src/lib/ai/prompts/`, never inline strings. Provider access
   goes through one module so mock and real providers are interchangeable.
 - **Types:** no `any`; validate external input at the boundary.

@@ -24,7 +24,8 @@
 		"db:verify:plays-rls": "node --env-file-if-exists=.env.local scripts/db/verify-plays-rls.mjs",
 		"test": "vitest run",
 		"eval": "tsx scripts/eval/run.ts",
-		"eval:pipeline": "tsx scripts/eval/pipeline-check.ts"
+		"eval:pipeline": "tsx scripts/eval/pipeline-check.ts",
+		"ui:preview": "node scripts/dev/ui-preview.mjs"
 	},
 	"devDependencies": {
 		"@fontsource-variable/geist": "^5.3.1",

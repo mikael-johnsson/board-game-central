@@ -1,7 +1,7 @@
 # Design
 
-**Direction: "Spelkällaren"** — warm, analog, paper-and-table. It should feel like a
-well-kept rulebook and a wooden table, not like a SaaS dashboard.
+**Status: provisional.** A complete visual redesign is planned. **"Spelkällaren"** — warm,
+analog, paper-and-table — is the current default, not a constraint on the next redesign.
 
 ## Tokens
 
@@ -29,16 +29,39 @@ no glass.
 - Scale: h1 `text-4xl`/`text-5xl` tight leading, h2 `text-3xl`, body `text-sm`–`text-lg`
   depending on context, metadata `text-[0.7rem]` uppercase tracking `0.2em`.
 
-## Rules
+## Precedence (provisional UI)
 
-- Exactly one accent colour in use per screen. Ochre marks *attention* (active nav,
-  eyebrow, house-rule badge); green marks *action* and *official source*.
-- Hairline borders and generous whitespace instead of shadows. One shadow level maximum,
-  reserved for popovers.
-- No card inside a card. No icon tile above every heading. No emoji.
-- Focus ring always visible (`--ring`, ochre).
-- Empty states are designed, not accidental: a serif line, one sentence of guidance, and
-  (when useful) what will appear here later.
+For routine changes before the redesign, **ship usable and accessible UI over enforcing
+this visual direction**. `AGENTS.md` and the shadcn-svelte primitives are the default;
+`DESIGN.md` supplies tokens and intent, not a reason to hand-edit primitives or repeat
+polish cycles for stylistic details.
+
+- Preserve semantic HTML, keyboard access, visible focus, contrast, and responsive
+  behavior. These are not provisional.
+- Use stock shadcn-svelte radius, spacing and state geometry. Override with semantic
+  tokens where needed, but do not fight the primitive for a sharper corner or a purely
+  decorative border treatment.
+- Use the existing primary and accent tokens. A component's standard tint or badge does
+  not count as a second accent colour that needs replacing.
+- Prefer simple spacing, typography and states. Skip aesthetic rules about shadows,
+  icon tiles, serif empty states, and nested-card avoidance unless they fix a real
+  readability or interaction problem.
+- When a general design skill conflicts with this provisional repo direction, follow
+  this document for visual preferences and `AGENTS.md` for workflow and safety. Mention
+  any tradeoff; don't expand the task into a redesign.
+
+## Current visual defaults
+
+- Warm paper background, ink text, deep green primary, ochre accent. Use the tokens in
+  `src/app.css`; no new hard-coded colours.
+- Fraunces for page and card headings, Geist for UI and body copy, mono for metadata
+  and numerals. Keep headings legible; don't optimize type for the redesign.
+- Hairline borders and generous whitespace are the default. No gradients or decorative
+  effects. A conventional control border or primitive shadow is acceptable.
+- No emoji as icons. Use the shared primitive and its existing variants.
+- Focus ring always visible (`--ring`).
+- Empty states should explain what is missing and what to do next. Match the surrounding
+  page; a serif line is optional.
 
 ## Signature components (only three)
 
@@ -48,4 +71,10 @@ no glass.
 | `StandingsTable` | Terse, mono numerals, right-aligned, row hover in muted paper; win rate as a thin bar |
 | `PlayLogCard` | Date, game, players with placements; winner first, no medals or confetti |
 
-Everything else is stock shadcn-svelte with our tokens.
+Everything else is stock shadcn-svelte with our tokens. Signature shapes are provisional:
+keep their information and accessibility, not every decorative detail.
+
+## Redesign later
+
+When the redesign starts, replace this direction and its tokens as one intentional
+change. Do not carry forward the provisional rules above by default.
