@@ -66,3 +66,28 @@ Five minutes at the end of each session. Only three questions.
 **Repeated instructions**
 - Review requests kept circling the same ground (secrets, RLS scoping, dead code) →
   promoted to `docs/skills/code-review/SKILL.md` and referenced from `AGENTS.md`.
+
+## Day 7 — 2026-12-17 (issues 26, 27 and docs)
+
+**Repeated instructions** (now promoted)
+- Database change requests kept repeating the same risks and commands → promoted to
+  `docs/skills/db-migration/SKILL.md`.
+- Review requests kept returning to the same diff hygiene and auth/data scoping checks →
+  already covered by `docs/skills/code-review/SKILL.md`.
+- UI polish needed the same state/viewport checks and a fixture workflow → covered by
+  `docs/skills/ui-pass/SKILL.md`.
+
+**Time sinks**
+- Visual audits were rebuilt ad hoc before the checked-in fixture command existed.
+- Design precedence had to be inferred between `DESIGN.md`, stock shadcn primitives and
+  Impeccable. Now explicit: usability/accessibility first, stock primitives second,
+  provisional style third.
+
+**Decisions log review**
+- Added the missing ADRs 0005–0008 for design layer, docs policy, AI provider boundary,
+  and overnight workflow.
+- The earlier "DESIGN.md wins" line is superseded for routine UI work by the provisional
+  precedence in `DESIGN.md` and `docs/skills/ui-pass/SKILL.md`.
+
+**Scope**
+- No product features added. This was a docs/process slice.

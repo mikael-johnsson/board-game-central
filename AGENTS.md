@@ -3,6 +3,7 @@
 Board Game Central — SvelteKit 3 + Svelte 5, Supabase, Drizzle. Read `PRODUCT.md` and
 `DESIGN.md` before UI work; read `docs/DOMAIN.md` before touching data; read
 `docs/skills/scaffold/SKILL.md` before adding a route, action, endpoint or env var.
+Read `docs/skills/db-migration/SKILL.md` before touching the database.
 
 ## Commands
 

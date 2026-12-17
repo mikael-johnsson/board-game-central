@@ -74,3 +74,15 @@ Append-only, one line per small decision. Expensive-to-reverse decisions get an 
 - **2026-12-17** — Mobile tables keep their identity column sticky: standings pin Player, and the players-and-placements form pins Playing while remaining columns scroll.
 - **2026-12-17** — Design is provisional until the planned redesign. Spelkällaren remains the default token direction, but stock shadcn-svelte geometry and Impeccable usability checks win over stylistic preferences; preserve contrast, keyboard access, focus, semantic structure and responsive behavior.
 - **2026-12-17** — UI polish uses an in-memory fixture command (`scripts/dev/ui-preview.mjs`); preview data never touches the database or external services. Authenticated live behavior still needs a separate check.
+
+## Day 7 reconciliation (2026-12-17)
+
+- Promoted the recurring database workflow to `docs/skills/db-migration/SKILL.md`.
+- Added ADRs 0005–0008 for the planned design layer, docs policy, AI provider boundary,
+  and overnight workflow. The original decision to keep design in shadcn-svelte and
+  `DESIGN.md` is now explicitly provisional.
+- Superseded the earlier "DESIGN.md wins" line for routine UI work: usability and
+  accessibility first, stock shadcn primitives second, provisional style third.
+- Kept implementation-level entries (e.g. email templates, invitation lifecycle,
+  standings ordering, UI fixture command) in the log; they are not expensive-to-reverse
+  architecture decisions.
