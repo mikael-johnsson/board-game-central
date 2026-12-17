@@ -32,6 +32,10 @@ Board Game Central — SvelteKit 3 + Svelte 5, Supabase, Drizzle. Read `PRODUCT.
 - **Commits:** write simple commits, understandable by humans.
 - **Branches:** unless anything else is requested, always assume pushing to branch `main`
 
+## Issue workflow
+
+When an issue is implemented and pushed, move the issue to the review column.
+
 ## Review before push
 
 Run the review pass described in `docs/skills/code-review/SKILL.md` on the diff before
