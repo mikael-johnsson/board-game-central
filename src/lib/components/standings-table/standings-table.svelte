@@ -14,7 +14,7 @@
 		<p class="mt-2 max-w-lg text-sm text-muted-foreground">Log a game night to see wins, win rates, second places and current streaks here.</p>
 	</div>
 {:else}
-	<div class="relative w-full min-w-0 max-w-full overflow-x-auto rounded-[var(--radius)] border border-border bg-card" data-slot="standings-table" role="group" aria-label="Standings by player, scrolls horizontally on narrow screens">
+	<div class="relative w-full min-w-0 max-w-full overflow-x-auto rounded-[var(--radius)] border border-border bg-card" data-slot="standings-table">
 		<table class="w-full min-w-[32rem] border-collapse text-sm">
 			<caption class="sr-only">Derived standings from {totalPlays} recorded {totalPlays === 1 ? 'play' : 'plays'}. Win rate is wins divided by plays for each player.</caption>
 			<thead class="bg-muted/50 font-mono text-[0.7rem] uppercase tracking-[0.18em] text-muted-foreground">

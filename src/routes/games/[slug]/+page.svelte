@@ -150,7 +150,7 @@
 				to ask the rulebook. Your questions and rulebooks stay private to you.
 			</p>
 		{:else}
-			<div class="mt-6 space-y-5">
+			<div class="mt-6 space-y-5" aria-live="polite" aria-busy={asking}>
 				{#if messages.length === 0}
 					<p class="rounded-lg border border-dashed border-border bg-card/50 px-6 py-8 text-center text-sm text-muted-foreground">
 						No questions yet. Ask something like "What happens when I pass?"
@@ -159,16 +159,16 @@
 
 				{#each messages as message (message.id)}
 					{#if message.role === 'user'}
-						<p class="ml-auto w-fit max-w-[85%] rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
+						<p class="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
 							{message.content}
 						</p>
 					{:else}
 						<div class="max-w-[90%] space-y-3">
 							<p class="whitespace-pre-wrap text-sm leading-relaxed">
-								{message.content || '…'}
+								{message.content || 'Reading the rulebook…'}
 							</p>
 							{#if message.citations.length > 0}
-								<div class="space-y-3">
+								<div class="space-y-3 border-t border-border/70 pt-4">
 									{#each message.citations as citation, index (index)}
 										<RuleCitation {citation} gameName={data.game.name} {index} />
 									{/each}
@@ -211,10 +211,10 @@
 	<section class="mt-12">
 		<div class="flex items-baseline justify-between gap-4">
 			<h2 class="text-2xl">Your rulebooks</h2>
-			<Badge variant="secondary">{data.embedder}</Badge>
+			<Badge variant="outline" class="font-mono">Search: {data.embedder}</Badge>
 		</div>
 		<p class="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-			Your uploads stay private to you. The badge shows which embedding provider is active.
+			Your uploads stay private to you. The label shows which search index is active.
 		</p>
 
 		{#if form?.success}

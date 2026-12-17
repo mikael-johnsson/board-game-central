@@ -35,7 +35,7 @@
 					House rules from other players appear as their own labelled source — never mixed in with
 					the official text.
 				</p>
-				<p class="text-foreground/70">No rulebooks on your shelf yet.</p>
+				<p class="text-foreground/70">Your latest citation will appear here.</p>
 			</CardContent>
 		</Card>
 
@@ -51,7 +51,7 @@
 					Log a game night in a group and the standings take care of themselves: wins, win rate,
 					second places and current streaks per player.
 				</p>
-				<p class="text-foreground/70">No groups yet.</p>
+				<p class="text-foreground/70">Your latest standings will appear here.</p>
 			</CardContent>
 		</Card>
 	</section>

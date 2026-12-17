@@ -28,7 +28,7 @@
 >
 	<blockquote class="text-sm leading-relaxed text-foreground/90">
 		<span class="mr-1.5 font-mono text-[0.7rem] text-muted-foreground">[{index + 1}]</span>
-		{citation.quote}
+		<span aria-hidden="true">“</span>{citation.quote}<span aria-hidden="true">”</span>
 	</blockquote>
 	<figcaption class="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
 		<span class="font-mono uppercase tracking-widest">{sourceLine}</span>
